@@ -1,72 +1,104 @@
-# TraceFix — Python 排障与补丁验证工具
+# TraceFix
 
-开发者拿到 Python 线上报错或 Issue 后，最耗时且最容易改坏原有功能的环节，是**定位代码、写出可审阅的补丁，并在隔离环境里确认故障已修且没有引入回归**。
+TraceFix 是一个面向 Python 仓库的排障与补丁验证工具。给它一个固定版本的 Git 仓库和一段报错堆栈或 Issue 描述，它会检索相关代码、生成局部补丁，放进隔离的 Docker 容器里跑测试验证，最后返回一份可直接 `git apply` 的 diff 和测试结果。
 
-TraceFix 是一个聚焦该链路的**单机排障与补丁验证工具原型**：给定固定代码版本和异常描述，系统完成代码检索、局部补丁生成、隔离 Docker 沙箱测试与失败反思，最终输出可直接 `git apply` 的纯净 diff，并支持第三方在独立工作区复验。
-
----
-
-## 核心工程边界
-
-- **什么才算修好**：必须满足「未打补丁前目标用例失败（基线红）→ 盲测区产出纯净 diff → 独立验收区目标用例实际执行且通过（`Ran >= 1`，禁止 0 用例与 mock 计分）→ 既有回归全绿」，并单独记录回归是否实际执行。
-- **什么时候必须停**：客户端断连 200ms 内 `cancel()` 关底层连接；上游流式断流或 `finish_reason=length` 截断直接报错不进入验收；补丁哈希重复或达最大轮次强制熔断；沙箱排队超 10s 快失败返 `503`，超时或清理失败直接销毁并重建容器。
-- **恢复如何锁定版本**：每步状态落盘 PostgreSQL `JSONB`；恢复接口禁止切换目录，实时校验 `git rev-parse HEAD` 与 `git status --porcelain`（提交漂移或存在未提交改动均返 `409`），并加任务级互斥锁防并发重复恢复。
+项目目前是单机原型，重点验证「定位代码 → 生成补丁 → 隔离测试 → 失败重试或熔断 → 中断恢复」这条服务端链路。
 
 ---
 
-## 可独立复验的正反案例
+## 一个真实运行示例
 
-### 1. 成功正例：`django__django-14855`（真实 `/api/v1/agent/run` 端到端验证）
-完整可审计记录见 [`eval/demo_14855_record.md`](eval/demo_14855_record.md)：
-- **固定基线提交**：`django/django @ 475cffd1d64c690cdad16ede4d5e81985738ceb4`（纯净工作区，不含官方验收测试）
-- **基线验证（未打补丁）**：`admin_views.tests.ReadonlyTest.test_readonly_foreignkey_links_custom_admin_site` 失败（`exit_code=1`）
-- **API 返回补丁**：产出 541 字节纯净 unified diff，为 `django/contrib/admin/helpers.py` 中的 `reverse(...)` 补全 `current_app=self.model_admin.admin_site.name`
-- **独立工作区验收**：`git apply` 成功，目标用例通过（`Ran 1 test in 0.072s — OK`），`159` 项 `PASS_TO_PASS` 回归全部通过
+以 `django/django` 的真实 Issue [`django__django-14855`](eval/demo_14855_record.md) 为例。
 
-### 2. 失败反例：`django__django-14730`（抓出假阳性并如实报告失败）
-- **误报排查**：早期评测脚本取 `test_patch` 首个修改文件作为测试目标，导致该题误跑无关模块并被 `exit_code == 0` 误判通过；
-- **纠偏后结果**：修正为按官方 `FAIL_TO_PASS` 精确选测、禁止 0 用例通过，并拆分为纯净盲测工作区与独立验收工作区后，该题因报错仅来自测试断言、缺少源码堆栈帧，未能定位到目标模型校验方法，最终触发熔断如实报告失败（不伪造成功）。
+固定仓库版本在 `475cffd1d64c690cdad16ede4d5e81985738ceb4`（不含官方验收测试），向 `POST /api/v1/agent/run` 提交 Issue 描述后，工具检索了仓库中的 36,227 个代码块，返回了如下补丁：
 
----
-
-## 评测与覆盖边界
-
-- **SWE-bench Lite 固定 25 题独立盲测**（`django/django` 子集，`real_api`，详见 [`eval/swebench_report.md`](eval/swebench_report.md)）：
-  - **独立盲测通过 held-out `FAIL_TO_PASS`**：**3 / 25（12.0%）**
-    - `django__django-14382`：首轮生成并直接通过，回归已执行并通过
-    - `django__django-14855`：第 2 轮重复补丁熔断后复用上轮候选通过，回归已执行并通过
-    - `django__django-14672`：第 2 轮重复补丁熔断后复用上轮候选通过，官方 `PASS_TO_PASS` 为空未执行回归
-  - **另列分类（保留 25 题总分母）**：环境依赖差异 **7 / 25**（基线阶段拦截、`iter=0`）；未通过 held-out 验收 **15 / 25**。
-- **自建 12 题混合故障集**（[`eval/report.md`](eval/report.md)）：首轮 Pass@1 **7 / 12（58.33%）**，三轮累计 **10 / 12（83.33%）**。
-
----
-
-## 系统架构与目录
-
-```text
-客户端 (HTTP / SSE)
-  └─▶ FastAPI 异步网关（鉴权 / 白名单 / Git 快照校验 / Redis Lua 限流 / 200ms 断连止损 / 探针与指标）
-        └─▶ 5 节点确定性状态机（解析 → 检索 → 补丁 → 沙箱测试 → 反思或熔断）
-              ├─ 检索与记忆：按任务隔离的 AST + BM25 + 向量检索、Git 变更感知、按用户与仓库隔离的历史经验记忆
-              ├─ 安全与恢复：入库/入模前密钥脱敏、XML 标签隔离、PostgreSQL JSONB 断点快照与任务互斥锁
-              └─ 隔离执行层：Docker 预热沙箱池（禁网 / 非 root / cap_drop=ALL / 10s 超时 503 / 脏容器销毁重建）
+```diff
+--- a/django/contrib/admin/helpers.py
++++ b/django/contrib/admin/helpers.py
+@@ -209,7 +209,11 @@
+             remote_field.model._meta.model_name,
+         )
+         try:
+-            url = reverse(url_name, args=[quote(remote_obj.pk)])
++            url = reverse(
++            url_name,
++            args=[quote(remote_obj.pk)],
++            current_app=self.model_admin.admin_site.name,
++        )
+             return format_html('<a href="{}">{}</a>', url, remote_obj)
+         except NoReverseMatch:
+             return str(remote_obj)
 ```
 
-| 目录 | 说明 |
-|------|------|
-| `app/main.py`、`app/api/routes.py` | 服务入口、非开发模式启动硬校验、流式/恢复接口、`/api/v1/health/ready` 与 `/metrics` |
-| `app/gateway/` | LLM 流式网关（截断与半截重试拦截）、SSE 200ms 断连守卫 |
-| `app/agent/` | 5 节点状态机、JSONB Checkpoint、防注入脱敏护栏、动态工具路由、隔离记忆 |
-| `app/sandbox/` | Docker 预热容器池（脏容器销毁重建）与沙箱执行器（严格测试计数解析） |
-| `app/mcp_servers/` | Git 变更查询工具与按任务独立建索引的 AST + BM25 + 向量代码检索 |
-| `eval/` | SWE-bench 盲测双工作区脚本、`14855` 真接口验收脚本、自建评测与消融脚本 |
-| `tests/` | 53 项单元与专项回归测试 |
+把这份 diff 拿到独立的验收工作区验证：
+1. 未打补丁前，目标用例 `admin_views.tests.ReadonlyTest.test_readonly_foreignkey_links_custom_admin_site` 失败，退出码为 1。
+2. 执行 `git apply` 后，同一条目标用例通过，耗时 0.072 秒。
+3. 同一模块的 159 条原有回归用例全部通过。
 
 ---
 
-## 快速开始与复验
+## 工作流程与关键设计
 
-### 1. 环境初始化（Python 3.12 + `uv`）
+一次完整的排障请求按以下流程执行：
+
+1. **接入网关（FastAPI + Redis）**
+   请求进来后先做身份校验、授权目录校验和 Redis Lua 滑动窗口限流。SSE 流式接口会每 200 毫秒检查客户端是否断开，断开后立即取消后台任务并关闭上游连接；如果上游大模型中途断流或因 `finish_reason=length` 截断，网关直接报错，不把半截输出送去生成补丁。
+2. **代码检索与补丁生成（5 节点状态机）**
+   状态机按「解析报错 → 检索代码 → 生成局部替换补丁 → 沙箱测试 → 反思或停止」推进。检索侧按任务独立建索引，用 Python AST 按函数和类边界切块，再结合 BM25 与向量检索排序，避免不同仓库或版本之间串用索引。如果沙箱测试失败且报错指向了新文件，反思节点会触发一次补充检索；如果连续生成相同补丁或达到最大迭代次数，状态机主动熔断退出。
+3. **隔离测试（Docker 预热容器池）**
+   容器以非 root 用户运行，禁用网络并移除 Linux capabilities，同时限制 CPU 和内存。容器通过 `asyncio.Queue` 复用，排队超过 10 秒直接返回 503；如果执行超时、任务取消或工作区清理失败，容器会被直接销毁并补建新容器，避免污染下一个任务。
+4. **中断恢复与安全隔离**
+   每个节点完成后，中间状态会以 `JSONB` 写入 PostgreSQL，包括提交号、工作区路径、待验证补丁、测试目标和剩余迭代次数。调用 `/resume` 恢复时，接口禁止切换目录，实时核对 `git rev-parse HEAD` 和 `git status --porcelain`，并用任务级互斥锁拒绝并发重复恢复。外部传入的报错和代码在入库与进模型前会做密钥脱敏和标签隔离，跨任务经验记忆按用户与仓库隔离。
+
+---
+
+## 评测结果与已知局限
+
+### SWE-bench Lite 25 题盲测
+
+为了避免 Agent 在检索阶段看到官方验收测试，评测脚本拆成了两个工作区：Agent 只能在纯净的 `base_commit` 工作区建索引和自测，候选补丁最终放到独立的验收工作区，按「基线失败 → 补丁后目标用例通过且至少执行 1 条用例 → 回归用例通过」验收。
+
+在固定的 25 道 Django 真题上（详见 [`eval/swebench_report.md`](eval/swebench_report.md)）：
+- **通过独立目标测试：3 / 25（12.0%）**
+  - `django__django-14382`：第 1 轮生成并通过，回归用例已执行并通过。
+  - `django__django-14855`：第 2 轮触发重复补丁熔断，使用第 1 轮候选通过，回归用例已执行并通过。
+  - `django__django-14672`：第 2 轮触发重复补丁熔断，使用第 1 轮候选通过；该题官方 `PASS_TO_PASS` 列表为空，未执行回归。
+- **环境依赖失败：7 / 25**，在基线验证阶段即因 Python 3.12 与旧版 Django 依赖差异被拦截，未调用模型。
+- **未通过目标测试：15 / 25**。以 `django__django-14730` 为例，早期版本曾因取 `test_patch` 首个文件误跑无关测试而被误判为通过；修正选测与零用例判定后，该题因为缺少指向源码的堆栈帧、单轮检索未能定位到目标模型校验函数，最终按上限熔断并如实报告失败。
+
+另外在自建的 12 道混合故障用例集上（[`eval/report.md`](eval/report.md)），首轮通过率为 7 / 12（58.33%），三轮内累计通过 10 / 12（83.33%）。
+
+### 当前局限
+
+- 单机原型形态，容器池、监控指标与任务互斥锁均在单进程内维护，未拆分为独立的分布式 Worker 或 K8s 集群。
+- 当前实际注册了 5 个排障工具（3 个 Git 工具和 2 个代码检索工具），30 工具路由压缩仅在合成 Schema 上做过离线统计。
+- 未集成数据库迁移工具和企业单点登录，暂不适合直接用于多人生产环境。
+
+---
+
+## 目录结构
+
+```text
+TraceFix/
+├── app/
+│   ├── main.py                 # 服务入口、启动校验与 /metrics
+│   ├── api/routes.py           # 诊断、Agent 运行与恢复、健康检查接口
+│   ├── core/                   # 配置、数据库与 Redis 客户端、链路追踪、日志与指标
+│   ├── gateway/                # 大模型流式客户端、SSE 断连守卫
+│   ├── agent/                  # 状态机、Checkpoint、脱敏护栏、工具路由、经验记忆
+│   ├── sandbox/                # Docker 预热池与测试执行器
+│   └── mcp_servers/            # Git 工具与按任务隔离的代码检索
+├── eval/                       # SWE-bench 盲测脚本、14855 真接口验收脚本与报告
+├── sandbox/Dockerfile.python   # 隔离沙箱镜像
+├── loadtest/                   # Locust 并发压测脚本
+└── tests/                      # 53 项单元与回归测试
+```
+
+---
+
+## 快速开始
+
+需要 Python 3.12 和 `uv`：
 
 ```bash
 git clone https://github.com/yuanjiayu-ai/TraceFix.git
@@ -75,24 +107,25 @@ cp .env.example .env
 uv sync --extra dev
 ```
 
-### 2. 本地零依赖启动与全量回归测试
+### 1. 本地内存模式启动与测试
 
-默认 `DEV_IN_MEMORY_MODE=true`，无需 Docker / PostgreSQL / Redis 即可体验和跑测试：
+默认 `DEV_IN_MEMORY_MODE=true`，不依赖 Docker、PostgreSQL 和 Redis 即可启动和运行全部 53 项测试：
 
 ```bash
 uv run uvicorn app.main:app --reload --port 8000
 LLM_API_KEY="" DEV_IN_MEMORY_MODE=true uv run pytest -q
 ```
 
-### 3. 完整基础设施启动（Docker + PostgreSQL + Redis）
+### 2. 完整基础设施模式（Docker + PostgreSQL + Redis）
+
+构建沙箱镜像并启动数据库与缓存：
 
 ```bash
-# 构建非 root 沙箱镜像并启动数据库与缓存
 docker build -t tracefix-sandbox:latest -f sandbox/Dockerfile.python .
 docker compose up -d
 ```
 
-在 `.env` 中配置真实 `LLM_API_KEY`、`DEV_IN_MEMORY_MODE=false`，并配置非开发模式必填安全项：
+修改 `.env`，填入真实的 `LLM_API_KEY`，关闭内存模式并配置鉴权与授权仓库根目录：
 
 ```env
 DEV_IN_MEMORY_MODE=false
@@ -100,7 +133,7 @@ API_AUTH_TOKENS=dev_token_01:alice
 ALLOWED_REPO_ROOTS=/path/to/authorized/repos
 ```
 
-启动服务并验证就绪探针与指标：
+启动服务并检查依赖就绪状态：
 
 ```bash
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
@@ -108,16 +141,8 @@ curl -i http://localhost:8000/api/v1/health/ready
 curl http://localhost:8000/metrics
 ```
 
-### 4. 一键复验 `django__django-14855` 真接口闭环
+### 3. 复现 `django__django-14855` 端到端验收
 
 ```bash
 uv run python -m eval.verify_14855_api
 ```
-
----
-
-## 已知边界（单机原型）
-
-- 当前为单机运行时原型，进程内沙箱池、本地指标计数与任务互斥锁尚未外部化到分布式 Worker / K8s 集群；
-- MCP 工具当前实际注册 5 个核心排障工具（3 个 Git 工具 + 2 个代码检索工具），30 工具路由压缩仅用于合成 Schema 规模验证；
-- 尚未接入数据库迁移工具（如 Alembic）与企业 SSO 身份中心，暂不直接用于多租户生产试点。
