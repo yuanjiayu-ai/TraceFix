@@ -1,0 +1,189 @@
+{
+  "summary": {
+    "total_cases": 12,
+    "passed_cases": 10,
+    "pass_at_1_pct": 83.33,
+    "circuit_break_rate_pct": 16.67,
+    "avg_iterations": 1.67,
+    "latency_p50_ms": 4112,
+    "latency_p95_ms": 13863,
+    "avg_prompt_tokens": 829,
+    "avg_completion_tokens": 805,
+    "llm_mode": "real_api",
+    "sandbox_pool_stats": {
+      "total_created": 2,
+      "total_acquired": 20,
+      "total_released": 20,
+      "total_destroyed": 0,
+      "current_idle": 2,
+      "current_busy": 0
+    }
+  },
+  "cases": [
+    {
+      "case_id": "case_01_missing_header_keyerror",
+      "category": "KeyError",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 2743,
+      "prompt_tokens": 464,
+      "completion_tokens": 343,
+      "attribution": "Pass@1",
+      "error_message": ""
+    },
+    {
+      "case_id": "case_02_zero_division_avg",
+      "category": "ZeroDivisionError",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 3062,
+      "prompt_tokens": 407,
+      "completion_tokens": 375,
+      "attribution": "Pass@1",
+      "error_message": ""
+    },
+    {
+      "case_id": "case_03_mutable_default_arg",
+      "category": "StateLeak",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 2,
+      "latency_ms": 7854,
+      "prompt_tokens": 898,
+      "completion_tokens": 1005,
+      "attribution": "RecoveredAfterReflect(iter=2)",
+      "error_message": ""
+    },
+    {
+      "case_id": "case_04_pagination_off_by_one",
+      "category": "OffByOne",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 2877,
+      "prompt_tokens": 423,
+      "completion_tokens": 438,
+      "attribution": "Pass@1",
+      "error_message": ""
+    },
+    {
+      "case_id": "case_05_none_attribute_error",
+      "category": "AttributeError",
+      "status": "CIRCUIT_BROKEN",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 8296,
+      "prompt_tokens": 1618,
+      "completion_tokens": 960,
+      "attribution": "MaxIterationsExhausted",
+      "error_message": "Exceeded max_iterations (3) without passing tests"
+    },
+    {
+      "case_id": "case_06_json_parse_error",
+      "category": "ValueError",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 2922,
+      "prompt_tokens": 428,
+      "completion_tokens": 391,
+      "attribution": "Pass@1",
+      "error_message": ""
+    },
+    {
+      "case_id": "case_07_rate_window_boundary",
+      "category": "BoundaryLogic",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 2897,
+      "prompt_tokens": 379,
+      "completion_tokens": 364,
+      "attribution": "Pass@1",
+      "error_message": ""
+    },
+    {
+      "case_id": "case_08_lru_eviction_order",
+      "category": "DataStructure",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 2,
+      "latency_ms": 11265,
+      "prompt_tokens": 1040,
+      "completion_tokens": 1267,
+      "attribution": "RecoveredAfterReflect(iter=2)",
+      "error_message": ""
+    },
+    {
+      "case_id": "cx_01_cross_file_auth_refactor",
+      "category": "CrossFileRefactor",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 3085,
+      "prompt_tokens": 509,
+      "completion_tokens": 497,
+      "attribution": "Pass@1",
+      "error_message": ""
+    },
+    {
+      "case_id": "cx_02_sse_chunk_boundary_split",
+      "category": "StreamingProtocol",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 3,
+      "latency_ms": 14835,
+      "prompt_tokens": 1588,
+      "completion_tokens": 1724,
+      "attribution": "RecoveredAfterReflect(iter=3)",
+      "error_message": ""
+    },
+    {
+      "case_id": "cx_03_deep_merge_mutation_leak",
+      "category": "ShallowCopyMutation",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 4112,
+      "prompt_tokens": 426,
+      "completion_tokens": 579,
+      "attribution": "Pass@1",
+      "error_message": ""
+    },
+    {
+      "case_id": "cx_04_circuit_breaker_half_open",
+      "category": "StateMachine",
+      "status": "CIRCUIT_BROKEN",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 13863,
+      "prompt_tokens": 1775,
+      "completion_tokens": 1725,
+      "attribution": "MaxIterationsExhausted",
+      "error_message": "Exceeded max_iterations (3) without passing tests"
+    }
+  ],
+  "ablation": {
+    "tool_rag": {
+      "total_tools": 30,
+      "selected_top_k": 3,
+      "selected_names": [
+        "git_log",
+        "search_code",
+        "git_diff"
+      ],
+      "all_tools_tokens": 3185,
+      "routed_tools_tokens": 421,
+      "token_reduction_pct": 86.78
+    },
+    "context_key_frames": {
+      "raw_lines": 488,
+      "compressed_lines": 16,
+      "raw_tokens": 6491,
+      "compressed_tokens": 205,
+      "token_reduction_pct": 96.84
+    }
+  }
+}
