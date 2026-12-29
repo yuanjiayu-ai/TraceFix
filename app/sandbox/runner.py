@@ -24,8 +24,7 @@ import asyncio
 import logging
 import os
 import tarfile
-import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
@@ -111,7 +110,9 @@ class SandboxRunner:
         tar_buffer = BytesIO()
 
         loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, self._build_tar, code_path, tar_buffer)
+        if sb.owner is None:
+            raise RuntimeError("Missing sandbox UID/GID")
+        await loop.run_in_executor(None, self._build_tar, code_path, tar_buffer, sb.owner)
 
         tar_buffer.seek(0)
         await loop.run_in_executor(
@@ -137,14 +138,23 @@ class SandboxRunner:
             logger.debug("[Mock] Applying patch to %s in %s", target_file, sb.container_name)
             return ExecutionResult(exit_code=0, stdout="[Mock] Patch applied", stderr="")
 
+        if sb.owner is None:
+            raise RuntimeError("Missing sandbox UID/GID")
+        path = Path(target_file)
+        if not path.parts or path.is_absolute() or ".." in path.parts:
+            raise ValueError("Expected a relative patch path inside the workspace")
         # 用 tar 注入补丁文件（避免 shell 转义问题和特殊字符截断）
         tar_buffer = BytesIO()
         patch_bytes = patch_content.encode("utf-8")
         with tarfile.open(fileobj=tar_buffer, mode="w") as tar:
-            info = tarfile.TarInfo(name=target_file)
+            for parent in reversed(path.parents):
+                if parent != Path("."):
+                    directory = tarfile.TarInfo(parent.as_posix())
+                    directory.type = tarfile.DIRTYPE
+                    tar.addfile(self._owned(directory, sb.owner))
+            info = tarfile.TarInfo(name=path.as_posix())
             info.size = len(patch_bytes)
-            info.mode = 0o644
-            tar.addfile(info, BytesIO(patch_bytes))
+            tar.addfile(self._owned(info, sb.owner), BytesIO(patch_bytes))
 
         tar_buffer.seek(0)
         loop = asyncio.get_running_loop()
@@ -185,11 +195,11 @@ class SandboxRunner:
                 ),
                 timeout=timeout,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             timed_out = True
             duration_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
             logger.warning(
-                "Command %s timed out after %ds in %s",
+                "Command %s timed out after %gs in %s",
                 command,
                 timeout,
                 sb.container_name,
@@ -307,16 +317,24 @@ class SandboxRunner:
 
     # ── Private helpers ──
 
-    def _build_tar(self, source_dir: Path, buffer: BytesIO) -> None:
-        """Build an in-memory tar archive from a directory (skipping .git/caches)."""
+    @staticmethod
+    def _owned(info: tarfile.TarInfo, owner: tuple[int, int]) -> tarfile.TarInfo:
+        # Map host metadata to the runtime identity; do not import setuid/setgid bits.
+        info.uid, info.gid = owner
+        info.uname = info.gname = ""
+        info.mode = 0o700 if info.isdir() or info.mode & 0o111 else 0o600
+        return info
+
+    def _build_tar(self, source_dir: Path, buffer: BytesIO, owner: tuple[int, int]) -> None:
+        """Emit directories before their children so Docker never invents root-owned parents."""
         skip_dirs = {".git", "__pycache__", ".venv", "node_modules", ".pytest_cache"}
         with tarfile.open(fileobj=buffer, mode="w") as tar:
             for root, dirs, files in os.walk(source_dir):
                 dirs[:] = [d for d in dirs if d not in skip_dirs]
-                for file_name in files:
-                    file_path = Path(root) / file_name
-                    arcname = str(file_path.relative_to(source_dir))
-                    tar.add(str(file_path), arcname=arcname)
+                for name in dirs + files:
+                    path = Path(root) / name
+                    tar.add(path, arcname=path.relative_to(source_dir).as_posix(),
+                            recursive=False, filter=lambda entry: self._owned(entry, owner))
 
     def _truncate_output(self, output: str) -> str:
         """Keep head + tail lines, truncate middle to save LLM context budget.

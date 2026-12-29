@@ -1,0 +1,12 @@
+{
+  "django__django-14155": {
+    "baseline": "red",
+    "reference": "red",
+    "digest": "07cdad6aa07cce8e412b34714ed043c8738fd157fb1eae03ad901a4e01fb71c8"
+  },
+  "django__django-14608": {
+    "baseline": "red",
+    "reference": "red",
+    "digest": "44c75368a150dae9acfeea2353da6fcc7f5aece63333c0f8921b4b41903cd041"
+  }
+}

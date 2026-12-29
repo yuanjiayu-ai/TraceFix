@@ -506,7 +506,7 @@ class CodeSearchServer:
             return {
                 "success": True,
                 "results": [
-                    {**r.chunk.to_dict(), "score": round(r.score, 4), "source": r.source}
+                    {**r.chunk.to_dict(), "score": round(r.score, 4), "retrieval_source": r.source}
                     for r in results
                 ],
             }

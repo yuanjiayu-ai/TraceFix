@@ -97,6 +97,9 @@ class MetricsRegistry:
             lines.append(f'tracefix_agent_tasks_total{{status="{status}"}} {count}')
 
         if sandbox_stats is not None:
+            for name in ("reset_ok", "reset_failed", "tainted_replacements"):
+                metric = f"tracefix_sandbox_{name}_total"
+                lines.extend([f"# TYPE {metric} counter", f"{metric} {getattr(sandbox_stats, name)}"])
             lines.extend(
                 [
                     "# HELP tracefix_sandbox_idle_containers Idle containers currently in pool.",

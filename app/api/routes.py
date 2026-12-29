@@ -577,6 +577,9 @@ async def sandbox_stats(request: Request) -> dict[str, Any]:
         "total_acquired": stats.total_acquired,
         "total_released": stats.total_released,
         "total_destroyed": stats.total_destroyed,
+        "reset_ok": stats.reset_ok,
+        "reset_failed": stats.reset_failed,
+        "tainted_replacements": stats.tainted_replacements,
         "current_idle": stats.current_idle,
         "current_busy": stats.current_busy,
     }
@@ -588,6 +591,7 @@ async def sandbox_stats(request: Request) -> dict[str, Any]:
 
 
 class AgentRunRequest(BaseModel):
+    reproduce: bool = Field(default=False, description="先在独立沙箱复现问题，额外调用一次模型")
     repo_url: str = Field(
         default="https://github.com/example/sample-repo",
         description="目标 Git 仓库地址",
@@ -653,6 +657,7 @@ async def run_debug_agent(
         user_id=user_id,
         repo_local_path=validated_repo_path,
         test_path=body.test_path,
+        reproduce=body.reproduce,
         max_iterations=body.max_iterations,
     )
 

@@ -59,6 +59,7 @@ class LLMGatewayClient:
         self.primary_model = primary_model
         self.fallback_model = fallback_model
         self.timeout_seconds = timeout_seconds
+        self.first_token_timeout_seconds = 1200.0  # allow upstream queueing with SSE keep-alives
         self.max_retries = max_retries
 
     async def stream_chat(
@@ -161,7 +162,18 @@ class LLMGatewayClient:
                 body = (await response.aread()).decode("utf-8", errors="ignore")
                 raise _HTTPStatusError(response.status_code, body[:300])
 
-            async for line in response.aiter_lines():
+            # Heartbeats reset httpx's socket timeout without delivering any tokens.
+            lines = response.aiter_lines()
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + self.first_token_timeout_seconds
+            while True:
+                try:
+                    async with asyncio.timeout_at(deadline):
+                        line = await anext(lines)
+                except StopAsyncIteration:
+                    break
+                except TimeoutError as exc:
+                    raise httpx.ReadTimeout("LLM stream stalled without content") from exc
                 if not line or not line.startswith("data:"):
                     continue
                 data_str = line[5:].strip()
@@ -184,6 +196,8 @@ class LLMGatewayClient:
                     finish_reason = str(choices[0]["finish_reason"])
                 delta = choices[0].get("delta") or {}
                 token = delta.get("content") or ""
+                if token or delta.get("reasoning_content"):
+                    deadline = loop.time() + self.timeout_seconds
                 if token:
                     timer.mark_first_token()
                     yield StreamChunk(
@@ -226,7 +240,7 @@ class LLMGatewayClient:
             "Step 1: 解析 Traceback 异常帧与最近 Git Commit 变更；",
             "Step 2: 通过 MCP 检索关联函数实现；",
             "Step 3: 准备分配预热 Docker 沙箱复现单测；",
-            "Step 4: 生成最小化 Patch 并验证 pytest 通过。",
+            "Step 4: 模拟补丁。\n```patch\nFILE: auth/session.py\ndef get_header(headers, key):\n    return headers.get(key)\n```\n",
         ]
         # 首字延迟模拟
         await asyncio.sleep(0.15)

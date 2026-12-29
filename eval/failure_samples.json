@@ -1,0 +1,650 @@
+{
+  "p1_replay": [
+    {
+      "instance_id": "django__django-13447",
+      "category": "修改落点",
+      "interpretation": "改了构造应用列表的方法名，返回的字典仍缺少 model 键，访问时报 KeyError。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 0,
+          "errors": 1,
+          "total": 1,
+          "timed_out": false,
+          "duration_ms": 607,
+          "all_passed": false,
+          "evidence": "ERROR: test_available_apps (admin_views.test_adminsite.SiteEachContextTest.test_available_apps)\nKeyError: 'model'\nRan 1 test in 0.002s\nFAILED (errors=1)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 4,
+          "failed": 0,
+          "errors": 0,
+          "total": 4,
+          "timed_out": false,
+          "duration_ms": 606,
+          "all_passed": true,
+          "evidence": "Ran 4 tests in 0.003s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 0,
+          "errors": 1,
+          "total": 1,
+          "timed_out": false,
+          "duration_ms": 639,
+          "all_passed": false,
+          "evidence": "ERROR: test_available_apps (admin_views.test_adminsite.SiteEachContextTest.test_available_apps)\nKeyError: 'model'\nRan 1 test in 0.002s\nFAILED (errors=1)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-14155",
+      "category": "修改落点",
+      "interpretation": "在构造时拆开 partial，验收检查的却是 repr 展示，函数及绑定参数的表示仍不符合预期。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 4,
+          "errors": 0,
+          "total": 3,
+          "timed_out": false,
+          "duration_ms": 513,
+          "all_passed": false,
+          "evidence": "FAIL: test_repr (urlpatterns_reverse.tests.ResolverMatchTests.test_repr)\nAssertionError: \"Reso[87 chars]name=no-kwargs, app_names=[], namespaces=[], r[32 chars])/$)\" != \"Reso[87 chars]name='no-kwargs', app_names=[], namespaces=[],[36 chars]/$')\"\nFAIL: test_repr_functools_partial (urlpatterns_reve\n...\npr_functools_partial (urlpatterns_reverse.tests.ResolverMatchTests.test_repr_functools_partial) (name='partial_wrapped')\nAssertionError: 'ResolverMatch(func=urlpatterns_reverse.v[111 chars]ed/)' != \"ResolverMatch(func=functools.partial(<fu[168 chars]d/')\"\nRan 3 tests in 0.006s\nFAILED (failures=4)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 58,
+          "failed": 0,
+          "errors": 0,
+          "total": 58,
+          "timed_out": false,
+          "duration_ms": 782,
+          "all_passed": true,
+          "evidence": "Ran 58 tests in 0.228s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 4,
+          "errors": 0,
+          "total": 3,
+          "timed_out": false,
+          "duration_ms": 568,
+          "all_passed": false,
+          "evidence": "FAIL: test_repr (urlpatterns_reverse.tests.ResolverMatchTests.test_repr)\nAssertionError: \"Reso[87 chars]name=no-kwargs, app_names=[], namespaces=[], r[32 chars])/$)\" != \"Reso[87 chars]name='no-kwargs', app_names=[], namespaces=[],[36 chars]/$')\"\nFAIL: test_repr_functools_partial (urlpatterns_reve\n...\ne.tests.ResolverMatchTests.test_repr_functools_partial) (name='partial_wrapped')\nAssertionError: \"ResolverMatch(func=urlpatterns_reverse.views.empty_view, arg[123 chars]ed/)\" != \"ResolverMatch(func=functools.partial(<function empty_view at[148 chars]d/')\"\nRan 3 tests in 0.007s\nFAILED (failures=4)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-14411",
+      "category": "修改落点",
+      "interpretation": "改了 admin 渲染，密码组件自身的 id_for_label 仍返回 id，期望为 None。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 83,
+          "failed": 1,
+          "errors": 0,
+          "total": 84,
+          "timed_out": false,
+          "duration_ms": 666,
+          "all_passed": false,
+          "evidence": "FAIL: test_label (auth_tests.test_forms.ReadOnlyPasswordHashTest.test_label)\nAssertionError: 'id' != None\nRan 84 tests in 0.065s\nFAILED (failures=1)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 74,
+          "failed": 0,
+          "errors": 0,
+          "total": 74,
+          "timed_out": false,
+          "duration_ms": 649,
+          "all_passed": true,
+          "evidence": "Ran 74 tests in 0.061s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 83,
+          "failed": 1,
+          "errors": 0,
+          "total": 84,
+          "timed_out": false,
+          "duration_ms": 702,
+          "all_passed": false,
+          "evidence": "FAIL: test_label (auth_tests.test_forms.ReadOnlyPasswordHashTest.test_label)\nAssertionError: 'id' != None\nRan 84 tests in 0.086s\nFAILED (failures=1)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-14580",
+      "category": "修改落点",
+      "interpretation": "在迁移文件输出时补导入，序列化器直接返回的导入集合仍为空。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 1,
+          "errors": 0,
+          "total": 1,
+          "timed_out": false,
+          "duration_ms": 514,
+          "all_passed": false,
+          "evidence": "FAIL: test_serialize_type_model (migrations.test_writer.WriterTests.test_serialize_type_model)\nAssertionError: Tuples differ: (\"('models.Model', set())\", set()) != (\"('models.Model', {'from django.db import models'})\", set())\nRan 1 test in 0.000s\nFAILED (failures=1)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 40,
+          "failed": 0,
+          "errors": 0,
+          "total": 40,
+          "timed_out": false,
+          "duration_ms": 524,
+          "all_passed": true,
+          "evidence": "Ran 40 tests in 0.011s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 1,
+          "errors": 0,
+          "total": 1,
+          "timed_out": false,
+          "duration_ms": 510,
+          "all_passed": false,
+          "evidence": "FAIL: test_serialize_type_model (migrations.test_writer.WriterTests.test_serialize_type_model)\nAssertionError: Tuples differ: (\"('models.Model', set())\", set()) != (\"('models.Model', {'from django.db import models'})\", set())\nRan 1 test in 0.000s\nFAILED (failures=1)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-14787",
+      "category": "修改落点",
+      "interpretation": "只改外层装饰器名称，传给装饰器的绑定方法仍丢失元数据，得到 None，期望 method。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 20,
+          "failed": 1,
+          "errors": 0,
+          "total": 21,
+          "timed_out": false,
+          "duration_ms": 512,
+          "all_passed": false,
+          "evidence": "FAIL: test_wrapper_assignments (decorators.tests.MethodDecoratorTests.test_wrapper_assignments)\nAssertionError: None != 'method'\nRan 21 tests in 0.001s\nFAILED (failures=1)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 9,
+          "failed": 0,
+          "errors": 0,
+          "total": 9,
+          "timed_out": false,
+          "duration_ms": 609,
+          "all_passed": true,
+          "evidence": "Ran 9 tests in 0.001s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 20,
+          "failed": 1,
+          "errors": 0,
+          "total": 21,
+          "timed_out": false,
+          "duration_ms": 535,
+          "all_passed": false,
+          "evidence": "FAIL: test_wrapper_assignments (decorators.tests.MethodDecoratorTests.test_wrapper_assignments)\nAssertionError: None != 'method'\nRan 21 tests in 0.001s\nFAILED (failures=1)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-14017",
+      "category": "分支遗漏",
+      "interpretation": "补了反向运算，正向 Q 与 Exists 组合仍在 _combine 抛 TypeError。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 0,
+          "errors": 2,
+          "total": 2,
+          "timed_out": false,
+          "duration_ms": 556,
+          "all_passed": false,
+          "evidence": "ERROR: test_boolean_expression_combined (expressions.tests.BasicExpressionsTests.test_boolean_expression_combined)\nTypeError: <django.db.models.expressions.Exists object at 0xffff8ad0dee0>\nERROR: test_boolean_expression_combined_with_empty_Q (expressions.tests.BasicExpressionsTests.test_boolean_expression_combined_with_empty_Q)\nTypeError: <django.db.models.expressions.Exists object at 0xffff8a983920>\nRan 2 tests in 0.003s\nFAILED (errors=2)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 141,
+          "failed": 0,
+          "errors": 0,
+          "total": 141,
+          "timed_out": false,
+          "duration_ms": 621,
+          "all_passed": true,
+          "evidence": "Ran 141 tests in 0.064s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 0,
+          "errors": 2,
+          "total": 2,
+          "timed_out": false,
+          "duration_ms": 610,
+          "all_passed": false,
+          "evidence": "ERROR: test_boolean_expression_combined (expressions.tests.BasicExpressionsTests.test_boolean_expression_combined)\nTypeError: <django.db.models.expressions.Exists object at 0xffff90eb0bc0>\nERROR: test_boolean_expression_combined_with_empty_Q (expressions.tests.BasicExpressionsTests.test_boolean_expression_combined_with_empty_Q)\nTypeError: <django.db.models.expressions.Exists object at 0xffff90ee2f30>\nRan 2 tests in 0.003s\nFAILED (errors=2)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-14608",
+      "category": "分支遗漏",
+      "interpretation": "初始化时加了 nonform，捕获校验异常后重建错误列表时又丢失该类名。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 2,
+          "errors": 0,
+          "total": 2,
+          "timed_out": false,
+          "duration_ms": 881,
+          "all_passed": false,
+          "evidence": "FAIL: test_non_form_errors_is_errorlist (admin_views.tests.AdminViewListEditable.test_non_form_errors_is_errorlist)\nAssertionError: '<ul class=\"errorlist\"><li>Grace is not a Zombie</li></ul>' != '<ul class=\"errorlist nonform\"><li>Grace is not a Zombie</li></ul>'\nFAIL: test_non_form_errors (forms_tests.tests.test_formsets.FormsFormsetTestCase.test_non_form_errors)\nAssertionError: '<ul class=\"errorlist\"><li>You may only specify a drink once.</li></ul>' != '<ul class=\"errorlist nonform\"><li>You may only specify a drink once.</li></ul>'\nRan 2 tests in 0.126s\nFAILED (failures=2)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 183,
+          "failed": 0,
+          "errors": 0,
+          "total": 183,
+          "timed_out": false,
+          "duration_ms": 5055,
+          "all_passed": true,
+          "evidence": "Ran 183 tests in 4.230s\nOK (skipped=2)"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 2,
+          "errors": 0,
+          "total": 2,
+          "timed_out": false,
+          "duration_ms": 714,
+          "all_passed": false,
+          "evidence": "FAIL: test_non_form_errors_is_errorlist (admin_views.tests.AdminViewListEditable.test_non_form_errors_is_errorlist)\nAssertionError: '<ul class=\"errorlist\"><li>Grace is not a Zombie</li></ul>' != '<ul class=\"errorlist nonform\"><li>Grace is not a Zombie</li></ul>'\nFAIL: test_non_form_errors (forms_tests.tests.test_formsets.FormsFormsetTestCase.test_non_form_errors)\nAssertionError: '<ul class=\"errorlist\"><li>You may only specify a drink once.</li></ul>' != '<ul class=\"errorlist nonform\"><li>You may only specify a drink once.</li></ul>'\nRan 2 tests in 0.101s\nFAILED (failures=2)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-14534",
+      "category": "默认行为",
+      "interpretation": "直接读取 attrs[“id”]，缺少 id 时从返回错误值变成 KeyError，仍未返回 None。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 1,
+          "errors": 0,
+          "total": 1,
+          "timed_out": false,
+          "duration_ms": 516,
+          "all_passed": false,
+          "evidence": "FAIL: test_iterable_boundfield_select (forms_tests.tests.test_forms.FormsTestCase.test_iterable_boundfield_select)\nAssertionError: 'id_name_0' != None\nRan 1 test in 0.000s\nFAILED (failures=1)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 99,
+          "failed": 0,
+          "errors": 0,
+          "total": 99,
+          "timed_out": false,
+          "duration_ms": 584,
+          "all_passed": true,
+          "evidence": "Ran 99 tests in 0.057s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 0,
+          "errors": 1,
+          "total": 1,
+          "timed_out": false,
+          "duration_ms": 515,
+          "all_passed": false,
+          "evidence": "ERROR: test_iterable_boundfield_select (forms_tests.tests.test_forms.FormsTestCase.test_iterable_boundfield_select)\nKeyError: 'id'\nRan 1 test in 0.001s\nFAILED (errors=1)"
+        }
+      }
+    },
+    {
+      "instance_id": "django__django-15061",
+      "category": "继承行为",
+      "interpretation": "删掉 id_for_label 覆写后继承父类返回值，标签仍带有不应出现的 for 属性。",
+      "stages": {
+        "baseline": {
+          "stage": "baseline",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 3,
+          "errors": 0,
+          "total": 3,
+          "timed_out": false,
+          "duration_ms": 517,
+          "all_passed": false,
+          "evidence": "FAIL: test_form_as_table (forms_tests.field_tests.test_multivaluefield.MultiValueFieldTest.test_form_as_table)\nAssertionError: <tr>\nFAIL: test_form_as_table (forms_tests.field_tests.test_splitdatetimefield.SplitDateTimeFieldTest.test_form_as_table)\nAssertionError: <tr>\nRan 3 tests in 0.008s\nFAILED (failures=3)"
+        },
+        "self": {
+          "stage": "self",
+          "exit_code": 0,
+          "passed": 11,
+          "failed": 0,
+          "errors": 0,
+          "total": 11,
+          "timed_out": false,
+          "duration_ms": 578,
+          "all_passed": true,
+          "evidence": "Ran 11 tests in 0.009s\nOK"
+        },
+        "verify": {
+          "stage": "verify",
+          "exit_code": 1,
+          "passed": 0,
+          "failed": 3,
+          "errors": 0,
+          "total": 3,
+          "timed_out": false,
+          "duration_ms": 526,
+          "all_passed": false,
+          "evidence": "FAIL: test_form_as_table (forms_tests.field_tests.test_multivaluefield.MultiValueFieldTest.test_form_as_table)\nAssertionError: <tr>\nFAIL: test_form_as_table (forms_tests.field_tests.test_splitdatetimefield.SplitDateTimeFieldTest.test_form_as_table)\nAssertionError: <tr>\nRan 3 tests in 0.008s\nFAILED (failures=3)"
+        }
+      }
+    }
+  ],
+  "p1_pool": {
+    "total_created": 3,
+    "total_acquired": 27,
+    "total_released": 27,
+    "total_destroyed": 0,
+    "reset_ok": 27,
+    "reset_failed": 0,
+    "tainted_replacements": 0,
+    "current_idle": 3,
+    "current_busy": 0
+  },
+  "p13_config": {
+    "scope": "reproduction_only",
+    "primary": "deepseek-chat",
+    "fallback": "deepseek-reasoner",
+    "image": "tracefix-sandbox:django-p0"
+  },
+  "p13_history": [
+    {
+      "instance_id": "django__django-13925",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": {
+        "status": "invalid_generation",
+        "django": true,
+        "context": [
+          {
+            "file": "django/db/models/sql/compiler.py",
+            "line": 149,
+            "chars": 1200
+          },
+          {
+            "file": "django/db/models/options.py",
+            "line": 252,
+            "chars": 1200
+          },
+          {
+            "file": "django/utils/autoreload.py",
+            "line": 166,
+            "chars": 1102
+          }
+        ],
+        "model": "deepseek-chat",
+        "prompt_tokens": 1930,
+        "completion_tokens": 145,
+        "reason": "unexpected_wrapper",
+        "output_chars": 666,
+        "elapsed_ms": 1968,
+        "output_excerpt": "```python\ndef test_issue(self):\n    from django.db import models\n    from django.core import checks\n    from django.test.utils import isolate_apps\n\n    with isolate_apps(\"testapp\"):\n        class Parent(models.Model):\n            id = models.AutoField(primary_key=True)\n\n            class Meta:\n  \n...\n      name = models.CharField(max_length=10)\n\n            class Meta:\n                app_label = \"testapp\"\n\n        warnings = [\n            w for w in checks.run_checks(app_configs=None)\n            if w.id == \"models.W042\" and w.obj is Child\n        ]\n        self.assertEqual(warnings, [])\n```"
+      }
+    },
+    {
+      "instance_id": "django__django-13933",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": {
+        "status": "invalid_generation",
+        "django": true,
+        "context": [
+          {
+            "file": "django/utils/timesince.py",
+            "line": 97,
+            "chars": 236
+          }
+        ],
+        "model": "deepseek-chat",
+        "prompt_tokens": 497,
+        "completion_tokens": 158,
+        "reason": "unexpected_wrapper",
+        "output_chars": 712,
+        "elapsed_ms": 2469,
+        "output_excerpt": "```python\nfrom django import forms\nfrom django.core.exceptions import ValidationError\nfrom django.test import TestCase\n\ndef test_issue(self):\n    from django import forms\n    from django.core.exceptions import ValidationError\n    from django.db import models\n\n    class Item(models.Model):\n       \n...\nlChoiceField(queryset=Item.objects.none())\n    try:\n        field.clean(\"999\")\n    except ValidationError as e:\n        actual = e.messages\n    else:\n        actual = None\n    expected = [\"Select a valid choice. 999 is not one of the available choices.\"]\n    self.assertEqual(actual, expected)\n```"
+      }
+    },
+    {
+      "instance_id": "django__django-13964",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14016",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14017",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": {
+        "status": "invalid_generation",
+        "django": true,
+        "context": [
+          {
+            "file": "django/db/models/expressions.py",
+            "line": 895,
+            "chars": 217
+          },
+          {
+            "file": "django/db/models/functions/comparison.py",
+            "line": 57,
+            "chars": 203
+          }
+        ],
+        "model": "deepseek-chat",
+        "prompt_tokens": 646,
+        "completion_tokens": 103,
+        "reason": "unexpected_wrapper",
+        "output_chars": 431,
+        "elapsed_ms": 2162,
+        "output_excerpt": "```python\ndef test_issue(self):\n    from django.db.models import Exists, Q\n    from django.db.models.expressions import Expression\n\n    class DummyExpr(Expression):\n        def as_sql(self, compiler, connection):\n            return \"1\", []\n\n    expr = DummyExpr()\n    try:\n        result = Q() & expr\n        outcome = type(result).__name__\n    except TypeError:\n        outcome = \"TypeError\"\n    self.assertEqual(outcome, \"Q\")\n```"
+      }
+    },
+    {
+      "instance_id": "django__django-14382",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14411",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14534",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": {
+        "status": "invalid_generation",
+        "django": true,
+        "context": [
+          {
+            "file": "django/forms/widgets.py",
+            "line": 268,
+            "chars": 456
+          },
+          {
+            "file": "django/forms/fields.py",
+            "line": 47,
+            "chars": 1200
+          },
+          {
+            "file": "django/forms/fields.py",
+            "line": 58,
+            "chars": 1200
+          }
+        ],
+        "model": "deepseek-chat",
+        "prompt_tokens": 1183,
+        "completion_tokens": 118,
+        "reason": "unexpected_wrapper",
+        "output_chars": 452,
+        "elapsed_ms": 1653,
+        "output_excerpt": "```python\ndef test_issue(self):\n    from django import forms\n\n    class MyForm(forms.Form):\n        choices = forms.MultipleChoiceField(\n            choices=[('a', 'A'), ('b', 'B')],\n            widget=forms.CheckboxSelectMultiple,\n        )\n\n    form = MyForm(auto_id='custom_%s')\n    subwidgets = list(form['choices'].subwidgets())\n    actual = subwidgets[0].id_for_label()\n    expected = 'custom_choices_0'\n    self.assertEqual(actual, expected)\n```"
+      }
+    },
+    {
+      "instance_id": "django__django-14667",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14672",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14730",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14752",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14855",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14915",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-14997",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": {
+        "status": "invalid",
+        "django": true,
+        "context": [
+          {
+            "file": "django/db/backends/sqlite3/operations.py",
+            "line": 344,
+            "chars": 435
+          },
+          {
+            "file": "setup.py",
+            "line": 1,
+            "chars": 1200
+          }
+        ],
+        "model": "deepseek-chat",
+        "prompt_tokens": 1694,
+        "completion_tokens": 367,
+        "digest": "09675e72e1f75ef02bbc3b5b1903148f80987fd8e75ad82b1b5fbf01645b91e1",
+        "reason": "django.db.utils.NotSupportedError",
+        "log": "Testing against Django installed in '/workspace/django'\nFound 1 test(s).\nSystem check identified no issues (0 silenced).\n\nCreating test database for alias 'default'...\nE\n======================================================================\nERROR: test_issue (tracefix_repro.Repro.test_issue)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tracefix_repro.py\", line 30, in test_issue\n    with connection.schema_editor() as editor:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/django/db/backends/sqlite3/schema.py\", line 25, in __enter__\n    raise NotSupportedError(\ndjango.db.utils.NotSupportedError: SQLite schema editor cannot be used while foreign key constraint checks are enabled. Make sure to disable them before entering a transaction.atomic() context because SQLite does not support disabling them in the middle of a multi-statement transaction.\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\nDestroying test database for alias 'default'...\n",
+        "output_chars": 1607,
+        "elapsed_ms": 5290
+      }
+    },
+    {
+      "instance_id": "django__django-15061",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": null
+    },
+    {
+      "instance_id": "django__django-15202",
+      "historical_status": "invalid_generation",
+      "historical_reason": null,
+      "replay": {
+        "status": "invalid_generation",
+        "django": true,
+        "context": [
+          {
+            "file": "django/utils/http.py",
+            "line": 288,
+            "chars": 1075
+          },
+          {
+            "file": "django/contrib/postgres/forms/array.py",
+            "line": 62,
+            "chars": 550
+          }
+        ],
+        "model": "deepseek-chat",
+        "prompt_tokens": 740,
+        "completion_tokens": 92,
+        "reason": "unexpected_wrapper",
+        "output_chars": 398,
+        "elapsed_ms": 2359,
+        "output_excerpt": "```python\ndef test_issue(self):\n    from django import forms\n    from django.core.exceptions import ValidationError\n\n    field = forms.URLField()\n    try:\n        field.clean('////]@N.AN')\n    except ValidationError:\n        outcome = 'ValidationError'\n    except ValueError:\n        outcome = 'ValueError'\n    else:\n        outcome = 'accepted'\n    self.assertEqual(outcome, 'ValidationError')\n```"
+      }
+    }
+  ]
+}

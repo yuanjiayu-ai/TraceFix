@@ -1,0 +1,586 @@
+{
+  "serial": [
+    {
+      "image": "tracefix-sandbox:django-p0",
+      "container_id": "8fd5bf0ba7f9a3708f9a3f89ab9dcea5d4f83df70f3aeecf36b982330f1c546b",
+      "started_at": "2026-12-29T09:38:59.734489259Z",
+      "normal_returns": {
+        "total_created": 1,
+        "total_acquired": 100,
+        "total_released": 100,
+        "total_destroyed": 0,
+        "reset_ok": 100,
+        "reset_failed": 0,
+        "tainted_replacements": 0,
+        "current_idle": 1,
+        "current_busy": 0
+      },
+      "verified_same_process": true,
+      "timeout_replaced": true,
+      "residual_process_replaced": true,
+      "cold_samples": 10,
+      "cold_acquire_p50_ms": 86.53562539257109,
+      "warm_acquire_p50_ms": 0.014270422980189323,
+      "reset_p50_ms": 17.821229295805097
+    },
+    {
+      "image": "tracefix-sandbox:latest",
+      "container_id": "70145e7328df38614bebcc456d33df907489eee5f05ec4b802fe9d004681f1d0",
+      "started_at": "2026-12-29T09:39:23.288801214Z",
+      "normal_returns": {
+        "total_created": 1,
+        "total_acquired": 100,
+        "total_released": 100,
+        "total_destroyed": 0,
+        "reset_ok": 100,
+        "reset_failed": 0,
+        "tainted_replacements": 0,
+        "current_idle": 1,
+        "current_busy": 0
+      },
+      "verified_same_process": true,
+      "timeout_replaced": true,
+      "residual_process_replaced": true,
+      "cold_samples": 10,
+      "cold_acquire_p50_ms": 91.05566656216979,
+      "warm_acquire_p50_ms": 0.014291377738118172,
+      "reset_p50_ms": 17.601353814825416
+    }
+  ],
+  "concurrent": {
+    "total_created": 3,
+    "total_acquired": 9,
+    "total_released": 9,
+    "total_destroyed": 0,
+    "reset_ok": 9,
+    "reset_failed": 0,
+    "tainted_replacements": 0,
+    "current_idle": 3,
+    "current_busy": 0
+  },
+  "comparison": [
+    "Failed to reset container tracefix-sandbox-23560ee3, destroying and replacing",
+    "before c3340de471ed validators 1 14 [\"ERROR: test_validators (validators.tests.TestValidators.test_validators) [URLValidator] (value='http://[::1:2::3]:8/')\", \"ERROR: test_validators (validators.tests.TestValidators.test_validators) [URLValidator] (value='http://[::1:2::3]:8080/')\"] 243.61 PoolStats(total_created=2, total_acquired=1, total_released=1, total_destroyed=1, current_idle=1, current_busy=0)",
+    "Failed to reset container tracefix-sandbox-274274dc, destroying and replacing",
+    "before 1b2788f1e1cc utils_tests.test_datastructures 0 45 [] 255.86 PoolStats(total_created=3, total_acquired=2, total_released=2, total_destroyed=2, current_idle=1, current_busy=0)",
+    "Failed to reset container tracefix-sandbox-ea173b64, destroying and replacing",
+    "before 8a3aff66338e utils_tests.test_datastructures 0 45 [] 262.93 PoolStats(total_created=4, total_acquired=3, total_released=3, total_destroyed=3, current_idle=1, current_busy=0)",
+    "Failed to reset container tracefix-sandbox-394ef563, destroying and replacing",
+    "before 671bce60ac0c utils_tests.test_datastructures 0 45 [] 246.45 PoolStats(total_created=5, total_acquired=4, total_released=4, total_destroyed=4, current_idle=1, current_busy=0)",
+    "after 031af079e1cb validators 1 14 [\"ERROR: test_validators (validators.tests.TestValidators.test_validators) [URLValidator] (value='http://[::1:2::3]:8/')\", \"ERROR: test_validators (validators.tests.TestValidators.test_validators) [URLValidator] (value='http://[::1:2::3]:8080/')\"] 83.38 PoolStats(total_created=1, total_acquired=1, total_released=1, total_destroyed=0, reset_ok=1, reset_failed=0, tainted_replacements=0, current_idle=1, current_busy=0)",
+    "after 031af079e1cb utils_tests.test_datastructures 0 45 [] 78.99 PoolStats(total_created=1, total_acquired=2, total_released=2, total_destroyed=0, reset_ok=2, reset_failed=0, tainted_replacements=0, current_idle=1, current_busy=0)",
+    "after 031af079e1cb utils_tests.test_datastructures 0 45 [] 78.85 PoolStats(total_created=1, total_acquired=3, total_released=3, total_destroyed=0, reset_ok=3, reset_failed=0, tainted_replacements=0, current_idle=1, current_busy=0)",
+    "after 031af079e1cb utils_tests.test_datastructures 0 45 [] 79.51 PoolStats(total_created=1, total_acquired=4, total_released=4, total_destroyed=0, reset_ok=4, reset_failed=0, tainted_replacements=0, current_idle=1, current_busy=0)"
+  ],
+  "replay": {
+    "stats": {
+      "total_created": 3,
+      "total_acquired": 62,
+      "total_released": 62,
+      "total_destroyed": 0,
+      "reset_ok": 62,
+      "reset_failed": 0,
+      "tainted_replacements": 0,
+      "current_idle": 3,
+      "current_busy": 0
+    },
+    "results": [
+      {
+        "case": "django__django-13447",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 89.89,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-13925",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 88.94,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-13710",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 82.14,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-13933",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 91.29,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-13447",
+        "stage": "self",
+        "id": "5bb62c740a17",
+        "reset_ms": 91.66,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-13710",
+        "stage": "self",
+        "id": "9c8f763aed1c",
+        "reset_ms": 81.86,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-13933",
+        "stage": "self",
+        "id": "998c141efc7b",
+        "reset_ms": 88.6,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-13447",
+        "stage": "verify",
+        "id": "5bb62c740a17",
+        "reset_ms": 87.61,
+        "passed": true,
+        "expected": true
+      },
+      {
+        "case": "django__django-13710",
+        "stage": "verify",
+        "id": "9c8f763aed1c",
+        "reset_ms": 85.96,
+        "passed": true,
+        "expected": true
+      },
+      {
+        "case": "django__django-13933",
+        "stage": "verify",
+        "id": "998c141efc7b",
+        "reset_ms": 93.69,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-13964",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 96.1,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14016",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 84.86,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14017",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 89.02,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14155",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 91.77,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14238",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 94.0,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14017",
+        "stage": "self",
+        "id": "998c141efc7b",
+        "reset_ms": 100.89,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-14155",
+        "stage": "verify",
+        "id": "5bb62c740a17",
+        "reset_ms": 102.76,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-14238",
+        "stage": "self",
+        "id": "9c8f763aed1c",
+        "reset_ms": 94.2,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-14017",
+        "stage": "verify",
+        "id": "998c141efc7b",
+        "reset_ms": 104.44,
+        "passed": true,
+        "expected": true
+      },
+      {
+        "case": "django__django-14382",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 94.64,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14238",
+        "stage": "verify",
+        "id": "9c8f763aed1c",
+        "reset_ms": 97.77,
+        "passed": true,
+        "expected": true
+      },
+      {
+        "case": "django__django-14411",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 94.44,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14534",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 98.35,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14382",
+        "stage": "self",
+        "id": "5bb62c740a17",
+        "reset_ms": 94.84,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-14411",
+        "stage": "self",
+        "id": "998c141efc7b",
+        "reset_ms": 87.67,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-14534",
+        "stage": "self",
+        "id": "9c8f763aed1c",
+        "reset_ms": 97.92,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-14411",
+        "stage": "verify",
+        "id": "998c141efc7b",
+        "reset_ms": 91.46,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-14382",
+        "stage": "verify",
+        "id": "5bb62c740a17",
+        "reset_ms": 95.16,
+        "passed": true,
+        "expected": true
+      },
+      {
+        "case": "django__django-14534",
+        "stage": "verify",
+        "id": "9c8f763aed1c",
+        "reset_ms": 100.61,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-14580",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 100.85,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14608",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 101.91,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14667",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 114.31,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14580",
+        "stage": "self",
+        "id": "998c141efc7b",
+        "reset_ms": 94.69,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14672",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 89.14,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14580",
+        "stage": "self",
+        "id": "998c141efc7b",
+        "reset_ms": 108.52,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14667",
+        "stage": "self",
+        "id": "9c8f763aed1c",
+        "reset_ms": 94.3,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14730",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 87.73,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14580",
+        "stage": "verify",
+        "id": "998c141efc7b",
+        "reset_ms": 97.5,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-14667",
+        "stage": "self",
+        "id": "9c8f763aed1c",
+        "reset_ms": 96.82,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14730",
+        "stage": "self",
+        "id": "5bb62c740a17",
+        "reset_ms": 92.37,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14667",
+        "stage": "self",
+        "id": "9c8f763aed1c",
+        "reset_ms": 96.85,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14730",
+        "stage": "self",
+        "id": "5bb62c740a17",
+        "reset_ms": 97.43,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14752",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 93.56,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14667",
+        "stage": "verify",
+        "id": "9c8f763aed1c",
+        "reset_ms": 115.61,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-14730",
+        "stage": "verify",
+        "id": "5bb62c740a17",
+        "reset_ms": 100.25,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-14752",
+        "stage": "self",
+        "id": "998c141efc7b",
+        "reset_ms": 96.13,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-14787",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 99.46,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14855",
+        "stage": "baseline",
+        "id": "5bb62c740a17",
+        "reset_ms": 91.91,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14915",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 163.35,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14752",
+        "stage": "verify",
+        "id": "998c141efc7b",
+        "reset_ms": 101.63,
+        "passed": true,
+        "expected": true
+      },
+      {
+        "case": "django__django-14997",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 98.75,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14999",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 96.99,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14855",
+        "stage": "self",
+        "id": "5bb62c740a17",
+        "reset_ms": 102.81,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-15061",
+        "stage": "baseline",
+        "id": "998c141efc7b",
+        "reset_ms": 99.39,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-14997",
+        "stage": "self",
+        "id": "9c8f763aed1c",
+        "reset_ms": 96.1,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-15061",
+        "stage": "self",
+        "id": "998c141efc7b",
+        "reset_ms": 99.36,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-14997",
+        "stage": "verify",
+        "id": "9c8f763aed1c",
+        "reset_ms": 96.15,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-14855",
+        "stage": "verify",
+        "id": "5bb62c740a17",
+        "reset_ms": 97.05,
+        "passed": true,
+        "expected": true
+      },
+      {
+        "case": "django__django-15061",
+        "stage": "verify",
+        "id": "998c141efc7b",
+        "reset_ms": 93.15,
+        "passed": false,
+        "expected": false
+      },
+      {
+        "case": "django__django-15202",
+        "stage": "baseline",
+        "id": "9c8f763aed1c",
+        "reset_ms": 97.51,
+        "passed": false,
+        "expected": null
+      },
+      {
+        "case": "django__django-15202",
+        "stage": "self",
+        "id": "5bb62c740a17",
+        "reset_ms": 85.25,
+        "passed": true,
+        "expected": null
+      },
+      {
+        "case": "django__django-15202",
+        "stage": "verify",
+        "id": "998c141efc7b",
+        "reset_ms": 80.23,
+        "passed": false,
+        "expected": false
+      }
+    ]
+  }
+}

@@ -95,6 +95,9 @@ class AgentState:
 
     # 反思与熔断
     iteration_count: int = 0
+    read_count: int = 0
+    reproduce: bool = False
+    reproduction: dict[str, Any] = field(default_factory=dict)
     max_iterations: int = 3
     reflection_notes: list[str] = field(default_factory=list)
 
@@ -133,6 +136,9 @@ class AgentState:
             "test_exit_code": self.test_exit_code,
             "test_passed": self.test_passed,
             "test_output": self.test_output[:2000],
+            "reproduce": self.reproduce,
+            "reproduction": dict(self.reproduction),
+            "read_count": self.read_count,
             "iteration_count": self.iteration_count,
             "max_iterations": self.max_iterations,
             "total_prompt_tokens": self.total_prompt_tokens,
@@ -169,6 +175,9 @@ class AgentState:
         state.test_exit_code = payload.get("test_exit_code", -1)
         state.test_passed = payload.get("test_passed", False)
         state.test_output = payload.get("test_output", "")
+        state.reproduce = payload.get("reproduce", False)
+        state.reproduction = dict(payload.get("reproduction", {}))
+        state.read_count = payload.get("read_count", 0)
         state.iteration_count = payload.get("iteration_count", 0)
         state.total_prompt_tokens = payload.get("total_prompt_tokens", 0)
         state.total_completion_tokens = payload.get("total_completion_tokens", 0)

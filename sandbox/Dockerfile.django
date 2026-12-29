@@ -1,0 +1,6 @@
+# Extend the existing offline sandbox for historical Django releases on Python 3.12.
+FROM tracefix-sandbox:latest
+USER root
+RUN pip install --no-cache-dir setuptools==75.8.0
+USER sandbox
+RUN python -c "from distutils.version import LooseVersion"

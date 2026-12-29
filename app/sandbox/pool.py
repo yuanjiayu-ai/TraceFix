@@ -1,22 +1,7 @@
-"""Async Docker container warm-pool with lifecycle management.
+"""Async warm pool. Only verified clean containers may return to the idle queue.
 
-面试核心考点（本文件是第 2 周最重要的面试加分项）：
-
-1. 为什么需要预热池（Warm Pool）？
-   每次用户提交排障任务，如果临时 docker run 拉起一个新容器：
-   - 冷启动耗时约 0.8~2 秒（创建容器 + 挂载 overlay + 初始化进程），高并发时 Docker daemon 本身成为瓶颈。
-   - 用户体验差，Agent 多轮迭代（改代码→跑测试→再改→再跑）时每轮都卡 1~2 秒。
-   通过预热池，提前 create 好一批容器（已 start、已进入 sleep 等待态），
-   任务到来时只需 exec 注入命令，冷启动降到 <50ms。
-
-2. 为什么用 asyncio.Queue 管理而不是简单的 list？
-   Queue.get() 天然支持异步阻塞等待——当池子暂时为空时，新请求会 await 直到有容器归还，
-   不需要轮询或加锁。同时 Queue 的 maxsize 控制了并发容器上限，自然实现背压（backpressure）。
-
-3. 容器用完后为什么不销毁重建，而是"重置复用"？
-   销毁 + 重建的 Docker API 开销约 300~800ms；
-   而 exec `rm -rf /workspace/* && git checkout .` 清理工作区只要 10~30ms，
-   配合文件系统隔离（每次任务通过 docker cp 注入新代码），安全性并不下降。
+Time acquisition, reset and creation separately. A failed reset is a replacement,
+not a successful reuse. Tainted containers bypass reset entirely.
 """
 
 from __future__ import annotations
@@ -24,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -48,6 +33,7 @@ class SandboxContainer:
     container_name: str
     container: Container | None  # None in mock mode
     busy: bool = False
+    owner: tuple[int, int] | None = None
 
 
 @dataclass
@@ -58,8 +44,51 @@ class PoolStats:
     total_acquired: int = 0
     total_released: int = 0
     total_destroyed: int = 0
+    reset_ok: int = 0
+    reset_failed: int = 0
+    tainted_replacements: int = 0
     current_idle: int = 0
     current_busy: int = 0
+
+
+# Never run workspace Python, user site hooks or shell startup files during cleanup.
+# This script runs as the workspace owner, with the original capabilities dropped.
+_RESET = r"""
+import os
+import stat
+
+def check_processes():
+    others = [p for p in os.listdir("/proc") if p.isdecimal() and int(p) not in (1, os.getpid())]
+    if others:
+        raise RuntimeError("residual container processes")
+
+def empty(path):
+    with os.scandir(path) as entries:
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                os.chmod(entry.path, 0o700, follow_symlinks=False)
+                empty(entry.path)
+                os.rmdir(entry.path)
+            else:
+                os.unlink(entry.path)
+
+check_processes()
+uid, gid = os.getuid(), os.getgid()
+workspace = os.lstat("/workspace")
+if uid == 0 or workspace.st_uid != uid or not stat.S_ISDIR(workspace.st_mode):
+    raise RuntimeError("unexpected workspace owner or type")
+os.chmod("/workspace", 0o700)
+roots = ["/workspace", "/tmp", "/var/tmp", "/dev/shm"]
+for extra in ("/dev/mqueue", "/run/lock"):
+    if os.path.isdir(extra):
+        roots.append(extra)
+for root in roots:
+    empty(root)
+check_processes()
+if any(os.listdir(root) for root in roots):
+    raise RuntimeError("residual sandbox files")
+print(uid, gid)
+"""
 
 
 class SandboxPool:
@@ -92,7 +121,9 @@ class SandboxPool:
         self.cold_start_mode = cold_start_mode
         self.allow_mock_fallback = allow_mock_fallback
 
-        self._queue: asyncio.Queue[SandboxContainer] = asyncio.Queue(maxsize=max(pool_size, 1))
+        self._queue: asyncio.Queue[SandboxContainer] = asyncio.Queue(
+            maxsize=max(pool_size, 1)
+        )
         self._cold_semaphore = asyncio.Semaphore(max(pool_size, 1))
         self._all_containers: dict[str, SandboxContainer] = {}
         self._stats = PoolStats()
@@ -146,7 +177,7 @@ class SandboxPool:
         if self.cold_start_mode:
             try:
                 await asyncio.wait_for(self._cold_semaphore.acquire(), timeout=timeout)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 raise RuntimeError(
                     f"Sandbox cold-start concurrency limit reached within {timeout}s"
                 ) from None
@@ -162,7 +193,7 @@ class SandboxPool:
 
         try:
             sb = await asyncio.wait_for(self._queue.get(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             raise RuntimeError(
                 f"Sandbox pool exhausted: no container available within {timeout}s "
                 f"(pool_size={self.pool_size}, busy={self._stats.current_busy})"
@@ -188,8 +219,9 @@ class SandboxPool:
             return
 
         if tainted:
-            logger.warning(
-                "Container %s marked tainted (timeout/cancel/error), destroying and replacing",
+            self._stats.tainted_replacements += 1
+            logger.info(
+                "Discarding non-reusable container %s",
                 sb.container_name,
             )
             await self._destroy_container(sb)
@@ -197,10 +229,14 @@ class SandboxPool:
         else:
             try:
                 await self._reset_container(sb)
-            except Exception:
+                if not self._use_mock:
+                    self._stats.reset_ok += 1
+            except Exception as exc:
+                self._stats.reset_failed += 1
                 logger.warning(
-                    "Failed to reset container %s, destroying and replacing",
+                    "Reset failed for %s; replacing: %.500s",
                     sb.container_name,
+                    exc,
                 )
                 await self._destroy_container(sb)
                 sb = await self._create_container()
@@ -214,8 +250,13 @@ class SandboxPool:
 
     async def shutdown(self) -> None:
         """Gracefully destroy all containers in the pool."""
-        logger.info("Shutting down sandbox pool, destroying %d containers", len(self._all_containers))
-        tasks = [self._destroy_container(sb) for sb in list(self._all_containers.values())]
+        logger.info(
+            "Shutting down sandbox pool, destroying %d containers",
+            len(self._all_containers),
+        )
+        tasks = [
+            self._destroy_container(sb) for sb in list(self._all_containers.values())
+        ]
         await asyncio.gather(*tasks, return_exceptions=True)
         self._all_containers.clear()
         if self._docker_client and not self._use_mock:
@@ -248,13 +289,13 @@ class SandboxPool:
         else:
             # 在线程池中执行同步 Docker SDK 调用，不阻塞事件循环
             loop = asyncio.get_running_loop()
-            container = await loop.run_in_executor(
+            container, owner = await loop.run_in_executor(
                 None,
                 self._docker_create_and_start,
                 name,
             )
             sb = SandboxContainer(
-                id=container.id, container_name=name, container=container
+                id=container.id, container_name=name, container=container, owner=owner
             )
 
         self._all_containers[sb.id] = sb
@@ -262,7 +303,7 @@ class SandboxPool:
         logger.debug("Created sandbox container %s (mock=%s)", name, self._use_mock)
         return sb
 
-    def _docker_create_and_start(self, name: str) -> Container:
+    def _docker_create_and_start(self, name: str) -> tuple[Container, tuple[int, int]]:
         """Synchronous Docker container creation (runs in executor thread).
 
         面试考点：每个安全参数的含义
@@ -289,30 +330,32 @@ class SandboxPool:
             pids_limit=64,
             detach=True,
         )
-        container.start()
-        return container
+        try:
+            container.start()
+            return container, self._clean_workspace(container)
+        except BaseException:
+            container.remove(force=True)
+            raise
 
-    async def _reset_container(self, sb: SandboxContainer) -> None:
-        """Clean the workspace inside a container for reuse; raise on non-zero exit."""
-        if self._use_mock:
-            return
-
-        loop = asyncio.get_running_loop()
-        exit_code, output = await loop.run_in_executor(
-            None,
-            lambda: sb.container.exec_run(  # type: ignore[union-attr]
-                [
-                    "sh",
-                    "-c",
-                    "chmod -R u+w /workspace 2>/dev/null || true; rm -rf /workspace/* /workspace/.[!.]* /workspace/..?*",
-                ],
-                user="root",
-            ),
+    @staticmethod
+    def _clean_workspace(container: Container) -> tuple[int, int]:
+        exit_code, output = container.exec_run(
+            ["python", "-I", "-S", "-B", "-c", _RESET],
+            user="sandbox",
+            workdir="/",
         )
         if exit_code != 0:
-            raise RuntimeError(
-                f"Workspace reset failed for {sb.container_name} (exit_code={exit_code}): {output!r}"
-            )
+            raise RuntimeError(f"cleanup exit={exit_code}: {output[-350:]!r}")
+        uid, gid = map(int, output.split())
+        return uid, gid
+
+    async def _reset_container(self, sb: SandboxContainer) -> None:
+        if self._use_mock:
+            return
+        async with asyncio.timeout(15):
+            owner = await asyncio.to_thread(self._clean_workspace, sb.container)
+        if owner != sb.owner:
+            raise RuntimeError("sandbox identity changed during lease")
 
     async def _destroy_container(self, sb: SandboxContainer) -> None:
         """Force-remove a container."""

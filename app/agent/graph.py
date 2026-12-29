@@ -34,6 +34,7 @@
 from __future__ import annotations
 
 import asyncio
+import difflib
 import hashlib
 import json
 import logging
@@ -41,8 +42,17 @@ import re
 import uuid
 from typing import Any, Awaitable, Callable
 
+from app.agent import reproduction
 from app.agent.context_manager import ContextManager
+from app.agent.diagnostics import excerpt
 from app.agent.memory import EpisodicMemoryStore
+from app.agent.source_edit import (
+    RANGE,
+    READ_LIMIT,
+    REQUEST,
+    checked_edits,
+    source_window,
+)
 from app.agent.state import AgentState, CheckpointStore, NodeName, TaskStatus
 from app.agent.tool_router import ToolRouter
 from app.core.tracer import SpanTimer, TraceRecorder
@@ -214,7 +224,6 @@ class DebugAgentGraph:
         """Build a unified diff string that developers can directly apply with `git apply`."""
         if not patched_files:
             return ""
-        import difflib
         from pathlib import Path
 
         diffs: list[str] = []
@@ -390,10 +399,20 @@ class DebugAgentGraph:
         await emit(
             "context_gathered",
             {
+                **({
+                    "query": excerpt(enriched_query, 300),
+                    "hits": [
+                        {"file": c.get("file_path"), "name": c.get("name"),
+                         "start": c.get("start_line"), "end": c.get("end_line")}
+                        for c in state.relevant_code_chunks
+                    ],
+                } if state.user_id == "swebench-eval" else {}),
                 "chunks_found": len(state.relevant_code_chunks),
                 "git_items": len(state.git_recent_changes),
             },
         )
+        if state.reproduce and repo_local_path and not state.reproduction:
+            await reproduction.prepare(self, state, repo_local_path, emit)
         return NodeName.GENERATE_PATCH
 
     # ── Node 3: Generate Minimal Patch ──
@@ -424,19 +443,60 @@ class DebugAgentGraph:
             recalled_memories=recalled_memories,
         )
 
+        if state.user_id == "swebench-eval":
+            included = re.findall(r"^### (.+?) \(L(\d+)-(\d+)\)$", messages[-1]["content"], re.MULTILINE)
+            await emit("prompt_context", {"iteration":state.iteration_count,
+                                          "windows":[[excerpt(f),int(a),int(b)] for f,a,b in included]})
         chunks_text: list[str] = []
         async for chunk in self.llm_client.stream_chat(messages=messages):
             if chunk.done:
                 state.total_prompt_tokens += chunk.prompt_tokens
                 state.total_completion_tokens += chunk.completion_tokens
+                if state.user_id == "swebench-eval":
+                    await emit("model_usage", {
+                        "model": chunk.model, "input_tokens": chunk.prompt_tokens,
+                        "output_tokens": chunk.completion_tokens,
+                    })
                 continue
             chunks_text.append(chunk.content)
             await emit("llm_chunk", {"content": chunk.content, "model": chunk.model})
 
         full_output = "".join(chunks_text)
-        parsed_patch = self._extract_patch_blocks(
-            full_output, state, repo_local_path=repo_local_path
-        )
+
+        async def read_source(name, anchor, trigger):
+            try:
+                window = await asyncio.to_thread(source_window, repo_local_path, name, anchor)
+            except (OSError, RuntimeError, ValueError) as exc:
+                state.reflection_notes.append(f"Read failed: {exc}" if isinstance(exc, ValueError)
+                                              else "Could not read source")
+                await emit("source_read_failed", {"trigger": trigger})
+                return
+            state.relevant_code_chunks = [window, *state.relevant_code_chunks[:9]]
+            await emit("source_read", {"trigger": trigger, "file": window["file_path"],
+                                       "start": window["start_line"], "end": window["end_line"]})
+
+        request = REQUEST.fullmatch(full_output.strip())
+        if request and repo_local_path and state.read_count < READ_LIMIT:
+            state.read_count += 1
+            state.iteration_count -= 1
+            await read_source(*request.groups(), "model")
+            return NodeName.GENERATE_PATCH
+        try:
+            parsed_patch = self._extract_patch_blocks(full_output, state, repo_local_path)
+        except ValueError as exc:
+            reason = f"PatchApplyError: {exc}"
+            state.reflection_notes.append(reason)
+            await emit("patch_rejected", {"iteration": state.iteration_count, "reason": reason})
+            if state.iteration_count >= state.max_iterations:
+                state.error_message = reason
+                return NodeName.CIRCUIT_BREAK
+            if "SEARCH matched" in reason:
+                for raw, search in re.findall(r"^FILE: ([^\n]+)\n<<<<<<< SEARCH\n(.*?)^=======", full_output, re.MULTILINE | re.DOTALL):
+                    if reason.startswith(f"PatchApplyError: {raw.strip()}:"):
+                        anchor = max(search.splitlines(), key=len, default="").strip()
+                        await read_source(raw.strip(), anchor[:200], "miss")
+                        break
+            return NodeName.GENERATE_PATCH
 
         # 死循环检测：如果模型生成了和之前完全一模一样的补丁，直接熔断
         patch_hash = hashlib.sha256(
@@ -455,6 +515,7 @@ class DebugAgentGraph:
             {
                 "iteration": state.iteration_count,
                 "files": list(parsed_patch.keys()),
+                "mode": "lines" if "\nLINES:" in full_output else "search" if "<<<<<<< SEARCH" in full_output else "full",
             },
         )
         return NodeName.SANDBOX_TEST
@@ -469,6 +530,15 @@ class DebugAgentGraph:
         emit: EventCallback,
     ) -> NodeName:
         """Borrow a pre-warmed Docker sandbox, apply patch, run pytest, release safely."""
+        if state.reproduction.get("status") == "red":
+            status, log = await reproduction.run_probe(self, state, repo_local_path, True)
+            await emit("repro_candidate", {"iteration": state.iteration_count, "status": status,
+                                           "digest": state.reproduction["digest"]})
+            if status != "green":
+                state.test_passed = False
+                state.test_exit_code = 1
+                state.test_output = "Frozen issue test: " + status + "\n" + self.context_manager.guardrail.sanitize_untrusted_text(log).sanitized_text
+                return NodeName.REFLECT
         sb = await self.sandbox_pool.acquire(timeout=15.0)
         tainted = False
         try:
@@ -491,6 +561,8 @@ class DebugAgentGraph:
                 {
                     "iteration": state.iteration_count,
                     "exit_code": pytest_res.exit_code,
+                    "timed_out": pytest_res.timed_out,
+                    "evidence": excerpt(pytest_res.truncated_output) if state.user_id=="swebench-eval" else "",
                     "passed": pytest_res.passed,
                     "failed": pytest_res.failed,
                     "all_passed": pytest_res.all_passed,
@@ -604,68 +676,73 @@ class DebugAgentGraph:
         llm_output: str, state: AgentState, repo_local_path: str = ""
     ) -> dict[str, str]:
         """Parse ```patch blocks (supports both SEARCH/REPLACE and full-file overwrite)."""
+        import ast
         from pathlib import Path
 
-        pattern = re.compile(
-            r"```patch\s*\nFILE:\s*([^\n]+)\n(.*?)```",
-            re.DOTALL,
-        )
-        sr_pattern = re.compile(
-            r"<<<<<<< SEARCH\n(.*?)\n=======\n(.*?)\n>>>>>>> REPLACE",
-            re.DOTALL,
-        )
-        patches: dict[str, str] = {}
-        for match in pattern.finditer(llm_output):
-            file_path = DebugAgentGraph._normalize_repo_path(
-                match.group(1).strip(), repo_local_path
-            )
-            body = match.group(2)
+        text = llm_output.replace("\r\n", "\n")
+        blocks = re.findall(r"^```patch[ \t]*\nFILE:[ \t]*([^\n]+)\n(.*?)^```[ \t]*$", text, re.MULTILINE | re.DOTALL)
+        if not blocks or len(blocks) != len(re.findall(r"^```patch\b", text, re.MULTILINE)):
+            raise ValueError("Expected complete fenced patch blocks with FILE: paths.")
+        root = Path(repo_local_path).resolve() if repo_local_path else None
+        originals, patches = {}, {}
+        edit = re.compile(r"^<<<<<<< SEARCH[ \t]*\n(.*?)^=======[ \t]*\n(.*?)^>>>>>>> REPLACE[ \t]*$", re.MULTILINE | re.DOTALL)
+        line_edits = {}
+        for raw, body in blocks:
+            path = Path(raw.strip())
+            if not path.parts or path.is_absolute() or ".." in path.parts or ".git" in path.parts:
+                raise ValueError("Expected a repository-relative source path.")
+            name = path.as_posix()
+            if state.reproduce and (path.name == reproduction.FILE or "tests" in path.parts or path.name.startswith("test_")):
+                raise ValueError("Do not edit reproduction or test files")
+            if state.user_id == "swebench-eval" and ("tests" in path.parts or path.suffix != ".py"):
+                raise ValueError("Benchmark patches must edit Python source outside tests")
+            if root and name not in originals:
+                target = root / path
+                if target.resolve() != target or not target.is_file():
+                    raise ValueError(f"{name}: select an existing regular source file.")
+                originals[name] = target.read_text(encoding="utf-8")
+            if body.startswith("LINES:"):
+                match = RANGE.fullmatch(body)
+                if not match or not root:
+                    raise ValueError("Expected LINES: start-end followed by REPLACE:")
+                line_edits.setdefault(name, []).append((int(match[1]), int(match[2]), match[3]))
+                continue
+            old = patches.get(name, originals.get(name, ""))
+            if "<<<<<<<" in body or ">>>>>>> REPLACE" in body:
+                matches = list(edit.finditer(body))
+                if not matches or edit.sub("", body).strip():
+                    raise ValueError(f"{name}: malformed SEARCH/REPLACE block.")
+                for m in matches:
+                    lines = old.splitlines()
+                    needle = [line.rstrip() for line in m[1].splitlines()]
+                    if not needle or not any(needle):
+                        raise ValueError(f"{name}: empty SEARCH.")
+                    clean = [line.rstrip() for line in lines]
+                    hits = [i for i, line in enumerate(clean)
+                            if line == needle[0] and clean[i:i+len(needle)] == needle]
+                    if len(hits) != 1:
+                        raise ValueError(f"{name}: SEARCH matched {len(hits)} locations. Use numbered source if available.")
+                    start = hits[0]
+                    lines[start:start+len(needle)] = m[2].splitlines()
+                    old = "\n".join(lines) + ("\n" if old.endswith("\n") else "")
+                patches[name] = old
+            elif name in patches:
+                raise ValueError(f"{name}: conflicting full-file replacement.")
+            else:
+                patches[name] = body
 
-            sr_matches = list(sr_pattern.finditer(body))
-            if sr_matches and repo_local_path:
-                target = Path(repo_local_path) / file_path
-                if target.exists():
-                    updated = target.read_text(encoding="utf-8", errors="replace")
-                    applied_any = False
-                    for sr in sr_matches:
-                        old_block, new_block = sr.group(1), sr.group(2)
-                        if old_block in updated:
-                            updated = updated.replace(old_block, new_block, 1)
-                            applied_any = True
-                        else:
-                            # 容错：忽略每行末尾空白做行级匹配，减少大模型尾随空格导致的匹配失败
-                            orig_lines = updated.splitlines()
-                            search_lines = [ln.rstrip() for ln in old_block.splitlines()]
-                            if search_lines:
-                                for idx in range(len(orig_lines) - len(search_lines) + 1):
-                                    window = [
-                                        ln.rstrip()
-                                        for ln in orig_lines[idx : idx + len(search_lines)]
-                                    ]
-                                    if window == search_lines:
-                                        orig_lines[idx : idx + len(search_lines)] = (
-                                            new_block.splitlines()
-                                        )
-                                        updated = "\n".join(orig_lines) + "\n"
-                                        applied_any = True
-                                        break
-                    if applied_any:
-                        patches[file_path] = updated
-                    else:
-                        state.reflection_notes.append(
-                            f"SEARCH block did not match any lines in {file_path}; ensure exact code lines."
-                        )
-                    continue
-
-            patches[file_path] = body
-
-        if not patches:
-            # Mock 模式或未按格式输出时的兜底，保证端到端联调可跑通
-            fallback_file = state.parsed_error_file or "solution.py"
-            patches[fallback_file] = (
-                f"# Auto-generated fallback patch (iteration {state.iteration_count})\n"
-                f"# Raw model response:\n"
-                + "\n".join(f"# {line}" for line in llm_output.splitlines()[:10])
-                + "\n"
-            )
+        if line_edits and patches:
+            raise ValueError("Do not mix line edits with other formats")
+        for name, edits in line_edits.items():
+            patches[name] = checked_edits(name, originals[name], edits, state.relevant_code_chunks)
+        for name, content in patches.items():
+            if not content.strip() or content == originals.get(name):
+                raise ValueError(f"{name}: empty or unchanged file.")
+            if name.endswith(".py"):
+                try:
+                    tree = ast.parse(content)
+                    if not tree.body or (name in originals and ast.dump(tree) == ast.dump(ast.parse(originals[name]))):
+                        raise ValueError(f"{name}: no executable change.")
+                except SyntaxError as exc:
+                    raise ValueError(f"{name}:{exc.lineno}: {exc.msg}") from exc
         return patches

@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import re
 import shutil
 import statistics
@@ -31,6 +32,7 @@ from typing import Any
 import httpx
 
 from app.agent.context_manager import ContextManager
+from app.agent.diagnostics import excerpt
 from app.agent.graph import DebugAgentGraph
 from app.agent.state import AgentState, CheckpointStore, TaskStatus
 from app.agent.tool_router import ToolRouter
@@ -41,6 +43,7 @@ from app.mcp_servers.code_search import CODE_SEARCH_SCHEMA, CodeSearchServer
 from app.mcp_servers.git_tools import GIT_TOOLS_SCHEMA, GitToolServer
 from app.sandbox.pool import SandboxPool
 from app.sandbox.runner import SandboxRunner
+from eval.case_trace import CaseTrace
 
 HF_DATASET_API = (
     "https://datasets-server.huggingface.co/rows"
@@ -65,8 +68,8 @@ def _get_repo_lock(repo: str) -> threading.Lock:
         return _REPO_LOCKS[repo]
 
 DEFAULT_CACHE_JSONL = Path("eval/data/swebench_lite_20.jsonl")
-REPO_CACHE_DIR = Path("/tmp/swebench_repos")
-WORK_DIR = Path("/tmp/swebench_work")
+REPO_CACHE_DIR = Path(os.getenv("TRACEFIX_REPO_CACHE", "/tmp/swebench_repos"))
+WORK_DIR = Path(os.getenv("TRACEFIX_WORK_DIR", "/tmp/swebench_work"))
 
 
 @dataclass(slots=True)
@@ -87,6 +90,8 @@ class SWEBenchResult:
     agent_stop_reason: str = ""
     patch_diff: str = ""
     test_log_excerpt: str = ""
+    reproduction: dict = field(default_factory=dict)
+    patch_events: list[dict] = field(default_factory=list)
 
 
 def _parse_json_test_list(raw_val: Any) -> list[str]:
@@ -298,12 +303,19 @@ def prepare_swebench_workspaces(row: dict[str, Any]) -> tuple[Path, Path]:
             capture_output=True,
             text=True,
         )
-        subprocess.run(
-            ["git", "-C", str(cached_repo), "checkout", "-f", base_commit],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        # Filtered clones may fetch missing blobs during checkout. Retry only
+        # repository preparation, never a scored model attempt.
+        for attempt in range(3):
+            try:
+                subprocess.run(
+                    ["git", "-C", str(cached_repo), "checkout", "-f", base_commit],
+                    check=True, capture_output=True, text=True, timeout=120,
+                )
+                break
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                if attempt == 2:
+                    raise
+                time.sleep(2 ** attempt)
         shutil.copytree(cached_repo, agent_workdir, symlinks=True)
         shutil.copytree(cached_repo, eval_workdir, symlinks=True)
 
@@ -339,6 +351,8 @@ def _classify_swebench_attribution(final_state: AgentState) -> str:
         return "DuplicatePatchCircuitBreak"
     if "exceeded max_iterations" in (final_state.error_message or "").lower():
         return "LogicOrContextMiss"
+    if (final_state.error_message or "").startswith("PatchApplyError"):
+        return "PatchApplyError"
     return "RuntimeError"
 
 
@@ -346,6 +360,8 @@ async def run_swebench_eval(
     rows: list[dict[str, Any]],
     concurrency: int = 2,
     max_iterations: int = 3,
+    progress_dir: Path | None = None,
+    reproduce: bool = False,
 ) -> dict[str, Any]:
     settings = get_settings()
     pool = SandboxPool(
@@ -395,7 +411,15 @@ async def run_swebench_eval(
             async with semaphore:
                 print(f"[SWE-bench] -> Starting {instance_id} ...", flush=True)
                 start_ns = time.perf_counter_ns()
-                res = await _eval_one_inner(row, instance_id, repo, start_ns)
+                trace = CaseTrace(row.get("base_commit"))
+                res = trace.finish(await _eval_one_inner(row, instance_id, repo, start_ns, trace))
+                if progress_dir is not None:
+                    from dataclasses import asdict
+                    progress_dir.mkdir(parents=True, exist_ok=True)
+                    target = progress_dir / (Path(instance_id).name + ".json")
+                    tmp = target.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(asdict(res), ensure_ascii=False), encoding="utf-8")
+                    tmp.replace(target)
                 completed_count += 1
                 print(
                     f"[SWE-bench] [{completed_count}/{total_rows}] {instance_id} -> "
@@ -405,245 +429,262 @@ async def run_swebench_eval(
                 return res
 
         async def _eval_one_inner(
-            row: dict[str, Any], instance_id: str, repo: str, start_ns: int
+            row: dict[str, Any], instance_id: str, repo: str, start_ns: int, trace: CaseTrace
         ) -> SWEBenchResult:
-            if True:
-                try:
-                    loop = asyncio.get_running_loop()
-                    agent_workdir, eval_workdir = await loop.run_in_executor(
-                        None, prepare_swebench_workspaces, row
-                    )
-                    print(f"[SWE-bench]   {instance_id}: isolated workspaces ready -> running baseline check...", flush=True)
-                    f2p_ids, p2p_ids, f2p_path, p2p_path = resolve_swebench_test_targets(row)
-                    if not f2p_path:
-                        elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-                        return SWEBenchResult(
-                            instance_id=instance_id,
-                            repo=repo,
-                            status="NO_TARGET_TESTS",
-                            passed=False,
-                            iterations=0,
-                            latency_ms=elapsed_ms,
-                            prompt_tokens=0,
-                            completion_tokens=0,
-                            attribution="NoTargetTestsResolved",
-                            error_message="Could not resolve FAIL_TO_PASS test targets",
-                        )
-
-                    # Step 1: 在独立验收工作区（base_commit + test_patch）做基线红验证
-                    baseline_sb = await pool.acquire(timeout=30.0)
-                    baseline_tainted = False
-                    try:
-                        await runner.inject_code(baseline_sb, eval_workdir)
-                        baseline_res = await runner.run_pytest(baseline_sb, test_path=f2p_path)
-                        baseline_tainted = baseline_res.timed_out
-                    finally:
-                        await pool.release(baseline_sb, tainted=baseline_tainted)
-
-                    if baseline_res.is_mock:
-                        elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-                        return SWEBenchResult(
-                            instance_id=instance_id,
-                            repo=repo,
-                            status="MOCK_REJECTED",
-                            passed=False,
-                            iterations=0,
-                            latency_ms=elapsed_ms,
-                            prompt_tokens=0,
-                            completion_tokens=0,
-                            attribution="MockSandboxNotAllowed",
-                            error_message="Mock sandbox execution cannot be counted as real verification",
-                            executed_tests=f2p_ids,
-                            baseline_exit_code=baseline_res.exit_code,
-                        )
-
-                    baseline_out_lower = (baseline_res.truncated_output or "").lower()
-                    if "modulenotfounderror" in baseline_out_lower or "importerror" in baseline_out_lower:
-                        elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-                        return SWEBenchResult(
-                            instance_id=instance_id,
-                            repo=repo,
-                            status="ENV_DEPENDENCY_GAP",
-                            passed=False,
-                            iterations=0,
-                            latency_ms=elapsed_ms,
-                            prompt_tokens=0,
-                            completion_tokens=0,
-                            attribution="SandboxEnvDependencyGap",
-                            error_message="Baseline failed with missing dependency/import error",
-                            executed_tests=f2p_ids,
-                            baseline_exit_code=baseline_res.exit_code,
-                            test_log_excerpt=baseline_res.truncated_output[:2000],
-                        )
-
-                    if baseline_res.all_passed:
-                        elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-                        return SWEBenchResult(
-                            instance_id=instance_id,
-                            repo=repo,
-                            status="BASELINE_NOT_FAILING",
-                            passed=False,
-                            iterations=0,
-                            latency_ms=elapsed_ms,
-                            prompt_tokens=0,
-                            completion_tokens=0,
-                            attribution="BaselineNotReproduced",
-                            error_message="Target FAIL_TO_PASS tests already passed on unpatched baseline",
-                            executed_tests=f2p_ids,
-                            baseline_exit_code=baseline_res.exit_code,
-                            test_log_excerpt=baseline_res.truncated_output[:2000],
-                        )
-
-                    # Step 2: 在纯净 Agent 工作区（仅 base_commit，不含 held-out test_patch）建索引并运行 Agent
-                    print(
-                        f"[SWE-bench]   {instance_id}: baseline failed (exit={baseline_res.exit_code}) -> running Agent (blind workspace)...",
-                        flush=True,
-                    )
-                    local_search = CodeSearchServer()
-                    local_search.index_repository(agent_workdir)
-
-                    graph = DebugAgentGraph(
-                        llm_client=llm_client,
-                        sandbox_pool=pool,
-                        sandbox_runner=runner,
-                        git_server=git_server,
-                        code_search_server=local_search,
-                        tool_router=tool_router,
-                        context_manager=context_manager,
-                        checkpoint_store=checkpoint_store,
-                        tracer=tracer,
-                    )
-
-                    problem_text = row.get("problem_statement", "")
-                    task_id = await tracer.create_task(
-                        user_id="swebench-eval",
-                        repo_url=f"https://github.com/{repo}",
-                        traceback_text=problem_text[:2000],
-                        commit_sha=row.get("base_commit"),
-                    )
-                    # 盲测约束：Agent 内部仅可使用 base_commit 原本已有的回归测试（p2p_path）做自测，
-                    # 绝不接触 held-out test_patch 与 FAIL_TO_PASS 验收用例。
-                    state = AgentState(
-                        task_id=str(task_id),
-                        repo_url=f"https://github.com/{repo}",
-                        traceback_text=problem_text[:4000],
-                        commit_sha=row.get("base_commit"),
-                        user_id="swebench-eval",
-                        repo_local_path=str(agent_workdir),
-                        test_path=p2p_path,
-                        max_iterations=max_iterations,
-                    )
-                    final_state = await graph.run(state=state, repo_local_path=str(agent_workdir))
-
-                    # Step 3: 在独立验收工作区（eval_workdir）应用候选补丁，验证 FAIL_TO_PASS 绿 + PASS_TO_PASS 回归绿
-                    candidate_patch = final_state.final_patch or final_state.current_patch
-                    patch_diff = ""
-                    verified_passed = False
-                    regression_executed = False
-                    agent_stop_reason = _classify_swebench_attribution(final_state)
-                    attribution = agent_stop_reason
-                    final_status_str = final_state.final_status.value
-                    log_excerpt = (final_state.test_output or "")[:2000]
-
-                    if candidate_patch:
-                        verify_sb = await pool.acquire(timeout=30.0)
-                        verify_tainted = False
-                        try:
-                            await runner.inject_code(verify_sb, eval_workdir)
-                            for fpath, fcontent in candidate_patch.items():
-                                await runner.apply_patch(verify_sb, fcontent, fpath)
-                            f2p_res = await runner.run_pytest(verify_sb, test_path=f2p_path)
-                            verify_tainted = f2p_res.timed_out
-                            log_excerpt = (f2p_res.truncated_output or "")[:2000]
-                            if f2p_res.all_passed and not f2p_res.is_mock:
-                                if p2p_path:
-                                    regression_executed = True
-                                    p2p_res = await runner.run_pytest(verify_sb, test_path=p2p_path)
-                                    verify_tainted = verify_tainted or p2p_res.timed_out
-                                    if p2p_res.all_passed and not p2p_res.is_mock:
-                                        verified_passed = True
-                                        final_status_str = TaskStatus.SUCCESS.value
-                                        if final_state.final_status == TaskStatus.SUCCESS:
-                                            attribution = (
-                                                "Pass@1"
-                                                if final_state.iteration_count <= 1
-                                                else f"RecoveredAfterReflect(iter={final_state.iteration_count})"
-                                            )
-                                        else:
-                                            attribution = (
-                                                f"VerifiedPriorCandidate({agent_stop_reason},iter={final_state.iteration_count})"
-                                            )
-                                    else:
-                                        verified_passed = False
-                                        final_status_str = "REGRESSION_FAILED"
-                                        attribution = "RegressionFailed"
-                                        log_excerpt = (p2p_res.truncated_output or "")[:2000]
-                                else:
-                                    verified_passed = True
-                                    final_status_str = TaskStatus.SUCCESS.value
-                                    attribution = (
-                                        "Pass@1(no_p2p_in_dataset)"
-                                        if final_state.iteration_count <= 1
-                                        else f"VerifiedNoP2P({agent_stop_reason},iter={final_state.iteration_count})"
-                                    )
-                            else:
-                                verified_passed = False
-                                final_status_str = "VERIFICATION_FAILED"
-                                attribution = "HeldOutTestFailed"
-                        finally:
-                            await pool.release(verify_sb, tainted=verify_tainted)
-
-                        # 在纯净 base_commit 上生成干净的可应用 unified diff（不含 test_patch 改动）
-                        for fpath, fcontent in candidate_patch.items():
-                            target_f = agent_workdir / fpath
-                            if target_f.exists():
-                                target_f.write_text(fcontent, encoding="utf-8")
-                        diff_proc = subprocess.run(
-                            ["git", "-C", str(agent_workdir), "diff"],
-                            capture_output=True,
-                            text=True,
-                        )
-                        patch_diff = diff_proc.stdout[:8000]
-
+            try:
+                state = None
+                patch_events = trace.events
+                baseline_res = None
+                loop = asyncio.get_running_loop()
+                agent_workdir, eval_workdir = await loop.run_in_executor(
+                    None, prepare_swebench_workspaces, row
+                )
+                print(f"[SWE-bench]   {instance_id}: isolated workspaces ready -> running baseline check...", flush=True)
+                f2p_ids, p2p_ids, f2p_path, p2p_path = resolve_swebench_test_targets(row)
+                if not f2p_path:
                     elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-
                     return SWEBenchResult(
                         instance_id=instance_id,
                         repo=repo,
-                        status=final_status_str,
-                        passed=verified_passed,
-                        iterations=final_state.iteration_count,
-                        latency_ms=elapsed_ms,
-                        prompt_tokens=final_state.total_prompt_tokens,
-                        completion_tokens=final_state.total_completion_tokens,
-                        attribution=attribution,
-                        error_message=final_state.error_message,
-                        executed_tests=f2p_ids,
-                        baseline_exit_code=baseline_res.exit_code,
-                        regression_executed=regression_executed,
-                        agent_stop_reason=agent_stop_reason,
-                        patch_diff=patch_diff,
-                        test_log_excerpt=log_excerpt,
-                    )
-                except Exception as exc:
-                    elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-                    err_str = str(exc)
-                    is_llm_err = any(
-                        tok in err_str.lower()
-                        for tok in ("http 402", "insufficient_balance", "llm", "api", "rate limit", "429")
-                    )
-                    return SWEBenchResult(
-                        instance_id=instance_id,
-                        repo=repo,
-                        status="LLM_API_ERROR" if is_llm_err else "PREPARE_ERROR",
+                        status="NO_TARGET_TESTS",
                         passed=False,
                         iterations=0,
                         latency_ms=elapsed_ms,
                         prompt_tokens=0,
                         completion_tokens=0,
-                        attribution="LLMApiError" if is_llm_err else "RepoPrepareError",
-                        error_message=err_str[:200],
+                        attribution="NoTargetTestsResolved",
+                        error_message="Could not resolve FAIL_TO_PASS test targets",
                     )
+
+                # Step 1: 在独立验收工作区（base_commit + test_patch）做基线红验证
+                trace.stage = "baseline"
+                baseline_sb = await pool.acquire(timeout=30.0)
+                baseline_tainted = False
+                try:
+                    await runner.inject_code(baseline_sb, eval_workdir)
+                    baseline_res = await runner.run_pytest(baseline_sb, test_path=f2p_path)
+                    baseline_tainted = baseline_res.timed_out
+                    trace.test("baseline", baseline_res)
+                finally:
+                    await pool.release(baseline_sb, tainted=baseline_tainted)
+
+                if baseline_res.is_mock:
+                    elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
+                    return SWEBenchResult(
+                        instance_id=instance_id,
+                        repo=repo,
+                        status="MOCK_REJECTED",
+                        passed=False,
+                        iterations=0,
+                        latency_ms=elapsed_ms,
+                        prompt_tokens=0,
+                        completion_tokens=0,
+                        attribution="MockSandboxNotAllowed",
+                        error_message="Mock sandbox execution cannot be counted as real verification",
+                        executed_tests=f2p_ids,
+                        baseline_exit_code=baseline_res.exit_code,
+                    )
+
+                baseline_out_lower = (baseline_res.truncated_output or "").lower()
+                if "modulenotfounderror" in baseline_out_lower or "importerror" in baseline_out_lower:
+                    elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
+                    return SWEBenchResult(
+                        instance_id=instance_id,
+                        repo=repo,
+                        status="ENV_DEPENDENCY_GAP",
+                        passed=False,
+                        iterations=0,
+                        latency_ms=elapsed_ms,
+                        prompt_tokens=0,
+                        completion_tokens=0,
+                        attribution="SandboxEnvDependencyGap",
+                        error_message="Baseline failed with missing dependency/import error",
+                        executed_tests=f2p_ids,
+                        baseline_exit_code=baseline_res.exit_code,
+                        test_log_excerpt=baseline_res.truncated_output[:2000],
+                    )
+
+                if baseline_res.all_passed:
+                    elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
+                    return SWEBenchResult(
+                        instance_id=instance_id,
+                        repo=repo,
+                        status="BASELINE_NOT_FAILING",
+                        passed=False,
+                        iterations=0,
+                        latency_ms=elapsed_ms,
+                        prompt_tokens=0,
+                        completion_tokens=0,
+                        attribution="BaselineNotReproduced",
+                        error_message="Target FAIL_TO_PASS tests already passed on unpatched baseline",
+                        executed_tests=f2p_ids,
+                        baseline_exit_code=baseline_res.exit_code,
+                        test_log_excerpt=baseline_res.truncated_output[:2000],
+                    )
+
+                # Step 2: 在纯净 Agent 工作区（仅 base_commit，不含 held-out test_patch）建索引并运行 Agent
+                print(
+                    f"[SWE-bench]   {instance_id}: baseline failed (exit={baseline_res.exit_code}) -> running Agent (blind workspace)...",
+                    flush=True,
+                )
+                trace.stage = "index"
+                local_search = CodeSearchServer()
+                await asyncio.to_thread(local_search.index_repository, agent_workdir)
+
+                graph = DebugAgentGraph(
+                    llm_client=llm_client,
+                    sandbox_pool=pool,
+                    sandbox_runner=runner,
+                    git_server=git_server,
+                    code_search_server=local_search,
+                    tool_router=tool_router,
+                    context_manager=context_manager,
+                    checkpoint_store=checkpoint_store,
+                    tracer=tracer,
+                )
+
+                problem_text = row.get("problem_statement", "")
+                task_id = await tracer.create_task(
+                    user_id="swebench-eval",
+                    repo_url=f"https://github.com/{repo}",
+                    traceback_text=problem_text[:2000],
+                    commit_sha=row.get("base_commit"),
+                )
+                # 盲测约束：Agent 内部仅可使用 base_commit 原本已有的回归测试（p2p_path）做自测，
+                # 绝不接触 held-out test_patch 与 FAIL_TO_PASS 验收用例。
+                state = AgentState(
+                    task_id=str(task_id),
+                    repo_url=f"https://github.com/{repo}",
+                    traceback_text=problem_text[:4000],
+                    commit_sha=row.get("base_commit"),
+                    user_id="swebench-eval",
+                    repo_local_path=str(agent_workdir),
+                    test_path=p2p_path,
+                    reproduce=reproduce,
+                    max_iterations=max_iterations,
+                )
+                final_state = await graph.run(state=state, repo_local_path=str(agent_workdir), on_event=trace.record)
+
+                # Step 3: 在独立验收工作区（eval_workdir）应用候选补丁，验证 FAIL_TO_PASS 绿 + PASS_TO_PASS 回归绿
+                candidate_patch = final_state.final_patch or final_state.current_patch
+                patch_diff = ""
+                verified_passed = False
+                regression_executed = False
+                agent_stop_reason = _classify_swebench_attribution(final_state)
+                attribution = agent_stop_reason
+                final_status_str = final_state.final_status.value
+                log_excerpt = (final_state.test_output or "")[:2000]
+
+                if candidate_patch:
+                    trace.stage = "heldout"
+                    verify_sb = await pool.acquire(timeout=30.0)
+                    verify_tainted = False
+                    try:
+                        await runner.inject_code(verify_sb, eval_workdir)
+                        for fpath, fcontent in candidate_patch.items():
+                            await runner.apply_patch(verify_sb, fcontent, fpath)
+                        f2p_res = await runner.run_pytest(verify_sb, test_path=f2p_path)
+                        verify_tainted = f2p_res.timed_out
+                        trace.test("heldout", f2p_res)
+                        log_excerpt = (f2p_res.truncated_output or "")[:2000]
+                        if f2p_res.all_passed and not f2p_res.is_mock:
+                            if p2p_path:
+                                trace.stage = "regression"
+                                regression_executed = True
+                                p2p_res = await runner.run_pytest(verify_sb, test_path=p2p_path)
+                                verify_tainted = verify_tainted or p2p_res.timed_out
+                                trace.test("regression", p2p_res)
+                                if p2p_res.all_passed and not p2p_res.is_mock:
+                                    verified_passed = True
+                                    final_status_str = TaskStatus.SUCCESS.value
+                                    if final_state.final_status == TaskStatus.SUCCESS:
+                                        attribution = (
+                                            "Pass@1"
+                                            if final_state.iteration_count <= 1
+                                            else f"RecoveredAfterReflect(iter={final_state.iteration_count})"
+                                        )
+                                    else:
+                                        attribution = (
+                                            f"VerifiedPriorCandidate({agent_stop_reason},iter={final_state.iteration_count})"
+                                        )
+                                else:
+                                    verified_passed = False
+                                    final_status_str = "REGRESSION_FAILED"
+                                    attribution = "RegressionFailed"
+                                    log_excerpt = (p2p_res.truncated_output or "")[:2000]
+                            else:
+                                verified_passed = True
+                                final_status_str = TaskStatus.SUCCESS.value
+                                attribution = (
+                                    "Pass@1(no_p2p_in_dataset)"
+                                    if final_state.iteration_count <= 1
+                                    else f"VerifiedNoP2P({agent_stop_reason},iter={final_state.iteration_count})"
+                                )
+                        else:
+                            verified_passed = False
+                            final_status_str = "VERIFICATION_FAILED"
+                            attribution = "HeldOutTestFailed"
+                    finally:
+                        await pool.release(verify_sb, tainted=verify_tainted)
+
+                    # 在纯净 base_commit 上生成干净的可应用 unified diff（不含 test_patch 改动）
+                    for fpath, fcontent in candidate_patch.items():
+                        target_f = agent_workdir / fpath
+                        if target_f.exists():
+                            target_f.write_text(fcontent, encoding="utf-8")
+                    diff_proc = subprocess.run(
+                        ["git", "-C", str(agent_workdir), "diff"],
+                        capture_output=True,
+                        text=True,
+                    )
+                    patch_diff = diff_proc.stdout[:8000]
+
+                elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
+
+                return SWEBenchResult(
+                    instance_id=instance_id,
+                    repo=repo,
+                    status=final_status_str,
+                    passed=verified_passed,
+                    iterations=final_state.iteration_count,
+                    latency_ms=elapsed_ms,
+                    prompt_tokens=final_state.total_prompt_tokens,
+                    completion_tokens=final_state.total_completion_tokens,
+                    attribution=attribution,
+                    error_message=final_state.error_message,
+                    executed_tests=f2p_ids,
+                    baseline_exit_code=baseline_res.exit_code,
+                    regression_executed=regression_executed,
+                    agent_stop_reason=agent_stop_reason,
+                    patch_diff=patch_diff,
+                    test_log_excerpt=log_excerpt,
+                    reproduction=final_state.reproduction,
+                    patch_events=patch_events,
+                )
+            except Exception as exc:
+                elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
+                trace.error(exc)
+                err_str = excerpt(f"{type(exc).__name__}: {exc}")
+                truncated = "finish_reason=length" in err_str
+                is_llm_err = truncated or any(
+                    tok in err_str.lower()
+                    for tok in ("http 402", "insufficient_balance", "llm", "api", "rate limit", "429")
+                )
+                return SWEBenchResult(
+                    instance_id=instance_id,
+                    repo=repo,
+                    status="LLM_API_ERROR" if is_llm_err else ("PREPARE_ERROR" if trace.stage=="prepare" else "EXECUTION_ERROR"),
+                    passed=False,
+                    iterations=state.iteration_count if state else 0,
+                    latency_ms=elapsed_ms,
+                    prompt_tokens=state.total_prompt_tokens if state else 0,
+                    completion_tokens=state.total_completion_tokens if state else 0,
+                    reproduction=state.reproduction if state else {},
+                    patch_events=patch_events,
+                    baseline_exit_code=baseline_res.exit_code if baseline_res else -1,
+                    attribution="OutputTruncated" if truncated else ("LLMApiError" if is_llm_err else ("RepoPrepareError" if trace.stage=="prepare" else "ExecutionError")),
+                    error_message=err_str[:200],
+                )
 
         results = await asyncio.gather(*(eval_one(r) for r in rows))
 
@@ -659,9 +700,20 @@ async def run_swebench_eval(
             "dataset": "SWE-bench_Lite (Pure-Python Subset)",
             "total_cases": len(results),
             "passed_cases": passed_count,
+            "reproduce": reproduce,
+            "red_baselines": sum(r.reproduction.get("status") == "red" for r in results),
+            "red_to_green": sum(any(e["event"] == "repro_candidate" and e["status"] == "green"
+                                   for e in r.patch_events) for r in results),
+            "nonempty_diff_cases": sum(bool(r.patch_diff.strip()) for r in results),
+            "patch_rejections": sum(
+                e["event"] == "patch_rejected" for r in results for e in r.patch_events
+            ),
+            "environment_failures": sum(r.status == "ENV_DEPENDENCY_GAP" for r in results),
             "first_pass_pct": round(first_pass_count / total * 100.0, 2),
             "resolved_pct": round(passed_count / total * 100.0, 2),
             "latency_p50_ms": int(statistics.median(latencies)),
+            "model": settings.llm_primary_model,
+            "sandbox_image": settings.sandbox_image,
             "llm_mode": "real_api" if settings.llm_api_key else "mock_llm",
         },
         "cases": [asdict(r) for r in results],
@@ -675,6 +727,7 @@ def format_swebench_markdown(report: dict[str, Any]) -> str:
         "",
         f"- **数据集**：{s['dataset']}",
         f"- **评测模式**：`{s['llm_mode']}`",
+        f"- **非空 diff 题数**：{sum(bool(c.get('patch_diff')) for c in report['cases'])}",
         f"- **总用例数 / 成功修复数**：{s['total_cases']} / {s['passed_cases']}",
         f"- **首轮 Pass@1**：**{s['first_pass_pct']}%**",
         f"- **多轮反思后总修复率**：**{s['resolved_pct']}%**",
@@ -693,6 +746,7 @@ def format_swebench_markdown(report: dict[str, Any]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run TraceFix on SWE-bench Lite subset")
+    parser.add_argument("--reproduce", action="store_true", help="Generate one frozen issue test per task")
     parser.add_argument("--jsonl", type=str, default="", help="Optional local JSONL path")
     parser.add_argument("--limit", type=int, default=10, help="Number of SWE-bench cases")
     parser.add_argument("--concurrency", type=int, default=2, help="Concurrent workers")
@@ -715,6 +769,8 @@ def main() -> None:
             rows=rows,
             concurrency=args.concurrency,
             max_iterations=args.max_iterations,
+            reproduce=args.reproduce,
+            progress_dir=Path(args.output).with_suffix(".cases"),
         )
     )
     out_json = Path(args.output)

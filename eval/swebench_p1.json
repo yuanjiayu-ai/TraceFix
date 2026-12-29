@@ -1,0 +1,1509 @@
+{
+  "summary": {
+    "dataset": "SWE-bench_Lite (Pure-Python Subset)",
+    "total_cases": 25,
+    "passed_cases": 8,
+    "nonempty_diff_cases": 19,
+    "patch_rejections": 22,
+    "environment_failures": 0,
+    "first_pass_pct": 12.0,
+    "resolved_pct": 32.0,
+    "latency_p50_ms": 58102,
+    "model": "deepseek-chat",
+    "sandbox_image": "tracefix-sandbox:django-p0",
+    "llm_mode": "real_api"
+  },
+  "cases": [
+    {
+      "instance_id": "django__django-13447",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 2,
+      "latency_ms": 43601,
+      "prompt_tokens": 5164,
+      "completion_tokens": 317,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "admin_views.test_adminsite.SiteEachContextTest.test_available_apps"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=2)",
+      "patch_diff": "diff --git a/django/contrib/admin/sites.py b/django/contrib/admin/sites.py\nindex 837dabfea8..ce1ffd3ed7 100644\n--- a/django/contrib/admin/sites.py\n+++ b/django/contrib/admin/sites.py\n@@ -534,7 +534,7 @@ class AdminSite:\n         return TemplateResponse(request, self.index_template or 'admin/index.html', context)\n \n     def app_index(self, request, app_label, extra_context=None):\n-        app_dict = self._build_app_dict(request, app_label)\n+        app_dict = self.build_app_dict(request, app_label)\n         if not app_dict:\n             raise Http404('The requested admin page does not exist.')\n         # Sort the models alphabetically within each app.\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 tests.\nSystem check identified no issues (1 silenced).\n\nCreating test database for alias 'default'...\nE\n======================================================================\nERROR: test_available_apps (admin_views.test_adminsite.SiteEachContextTest.test_available_apps)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/admin_views/test_adminsite.py\", line 60, in test_available_apps\n    self.assertEqual(article['model'], Article)\n                     ~~~~~~~^^^^^^^^^\nKeyError: 'model'\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (errors=1)\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/contrib/admin/sites.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/contrib/admin/sites.py",
+          "start": 511,
+          "end": 569
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/contrib/admin/sites.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 0,
+          "passed": 4,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 651
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-13710",
+      "repo": "django/django",
+      "status": "LLM_API_ERROR",
+      "passed": false,
+      "iterations": 2,
+      "latency_ms": 69500,
+      "prompt_tokens": 2746,
+      "completion_tokens": 325,
+      "attribution": "OutputTruncated",
+      "error_message": "LLMGatewayError: Upstream stream interrupted after partial output on model=deepseek-chat: Upstream stream truncated by max token length (finish_reason=length, model=deepseek-chat)",
+      "executed_tests": [],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "",
+      "patch_diff": "",
+      "test_log_excerpt": "",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/contrib/admin/options.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/contrib/admin/options.py",
+          "start": 2018,
+          "end": 2107
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-13925",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 145919,
+      "prompt_tokens": 16371,
+      "completion_tokens": 504,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "Duplicate patch detected; circuit breaker triggered",
+      "executed_tests": [
+        "check_framework.test_model_checks.ModelDefaultAutoFieldTests.test_auto_created_inherited_pk",
+        "check_framework.test_model_checks.ModelDefaultAutoFieldTests.test_explicit_inherited_pk"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "DuplicatePatchCircuitBreak",
+      "patch_diff": "diff --git a/django/db/models/base.py b/django/db/models/base.py\nindex 4038859cfa..ca03946a0b 100644\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -1299,6 +1299,7 @@ class Model(metaclass=ModelBase):\n     def _check_default_pk(cls):\n         if (\n             cls._meta.pk.auto_created and\n+            not cls._meta.pk.primary_key and\n             not settings.is_overridden('DEFAULT_AUTO_FIELD') and\n             not cls._meta.app_config._is_default_auto_field_overridden\n         ):\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nSystem check identified no issues (0 silenced).\n\nF.\n======================================================================\nFAIL: test_auto_created_inherited_pk (check_framework.test_model_checks.ModelDefaultAutoFieldTests.test_auto_created_inherited_pk)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.12/unittest/mock.py\", line 1396, in patched\n    return func(*newargs, **newkeywargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/tests/check_framework/test_model_checks.py\", line 422, in test_auto_created_inherited_pk\n    self.assertEqual(checks.run_checks(app_configs=self.apps.get_app_configs()), [\nAssertionError: Lists differ: [] != [<Warning: level=30, msg=\"Auto-created pri[412 chars]42'>]\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n<Warning: level=30, msg=\"Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.\", hint=\"Configure the DEFAULT_AUTO_FIELD setting or the CheckDefaultPKConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.\", obj=<class 'check_framework.test_model_checks.ModelDefaultAutoFieldTests.test_auto_created_inherited_pk.<locals>.Parent'>, id='models.W042'>\n\n- []\n+ [<Warning: level=30, msg=\"Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.\", hint=\"Configure the DEFAULT_AUTO_FIELD setting or the CheckDefaultPKConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.\", obj=<class 'check_framework.test_model_checks.ModelDefaultAutoFieldTests.test_auto_created_inherited_pk.<locals>.Parent'>, id='models.W042'>]\n\n----------------------------------------------------------------------\nRan 2 tests in 0.008s\n\nFAILED (failures=1)\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/models/base.py",
+          "start": 1274,
+          "end": 1363
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 1,
+          "files": [
+            "django/db/models/base.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 1,
+          "exit_code": 1,
+          "passed": 22,
+          "failed": 0,
+          "all_passed": false,
+          "duration_ms": 539
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/db/models/base.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 1,
+          "passed": 21,
+          "failed": 1,
+          "all_passed": false,
+          "duration_ms": 617
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-13933",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 3,
+      "latency_ms": 35860,
+      "prompt_tokens": 11871,
+      "completion_tokens": 655,
+      "attribution": "RecoveredAfterReflect(iter=3)",
+      "error_message": "",
+      "executed_tests": [
+        "forms_tests.tests.test_error_messages.ModelChoiceFieldErrorMessagesTestCase.test_modelchoicefield_value_placeholder"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": true,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=3)",
+      "patch_diff": "diff --git a/django/forms/models.py b/django/forms/models.py\nindex 422bc5d178..a88c384841 100644\n--- a/django/forms/models.py\n+++ b/django/forms/models.py\n@@ -1284,7 +1284,11 @@ class ModelChoiceField(ChoiceField):\n                 value = getattr(value, key)\n             value = self.queryset.get(**{key: value})\n         except (ValueError, TypeError, self.queryset.model.DoesNotExist):\n-            raise ValidationError(self.error_messages['invalid_choice'], code='invalid_choice')\n+            raise ValidationError(\n+                self.error_messages['invalid_choice'],\n+                code='invalid_choice',\n+                params={'value': value},\n+            )\n         return value\n \n     def validate(self, value):\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nSystem check identified no issues (0 silenced).\n\nCreating test database for alias 'default'...\n.\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/forms/models.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/forms/models.py",
+          "start": 1166,
+          "end": 1255
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 2,
+          "reason": "PatchApplyError: django/forms/models.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/forms/models.py",
+          "start": 1166,
+          "end": 1255
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/forms/models.py",
+          "start": 1253,
+          "end": 1342
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 3,
+          "files": [
+            "django/forms/models.py"
+          ],
+          "mode": "lines"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 3,
+          "exit_code": 0,
+          "passed": 19,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 644
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-13964",
+      "repo": "django/django",
+      "status": "LLM_API_ERROR",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 117486,
+      "prompt_tokens": 12203,
+      "completion_tokens": 1866,
+      "attribution": "OutputTruncated",
+      "error_message": "LLMGatewayError: Upstream stream interrupted after partial output on model=deepseek-chat: Upstream stream truncated by max token length (finish_reason=length, model=deepseek-chat)",
+      "executed_tests": [],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "",
+      "patch_diff": "",
+      "test_log_excerpt": "",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/db/models/fields/related_descriptors.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/db/models/fields/related_descriptors.py",
+          "start": 204,
+          "end": 293
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 2,
+          "reason": "PatchApplyError: django/db/models/fields/related_descriptors.py: invalid or overlapping line ranges"
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14016",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 71730,
+      "prompt_tokens": 3756,
+      "completion_tokens": 291,
+      "attribution": "Pass@1",
+      "error_message": "",
+      "executed_tests": [
+        "queries.test_q.QTests.test_combine_and_empty",
+        "queries.test_q.QTests.test_combine_or_empty"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": true,
+      "agent_stop_reason": "Pass@1",
+      "patch_diff": "diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py\nindex c2623f099f..e56bdbedda 100644\n--- a/django/db/models/query_utils.py\n+++ b/django/db/models/query_utils.py\n@@ -46,10 +46,12 @@ class Q(tree.Node):\n \n         # If the other Q() is empty, ignore it and just use `self`.\n         if not other:\n-            return copy.deepcopy(self)\n+            _, args, kwargs = self.deconstruct()\n+            return type(self)(*args, **kwargs)\n         # Or if this Q is empty, ignore it and just use `other`.\n         elif not self:\n-            return copy.deepcopy(other)\n+            _, args, kwargs = other.deconstruct()\n+            return type(self)(*args, **kwargs)\n \n         obj = type(self)()\n         obj.connector = conn\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nSystem check identified no issues (1 silenced).\n\n..\n----------------------------------------------------------------------\nRan 2 tests in 0.000s\n\nOK\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 1,
+          "files": [
+            "django/db/models/query_utils.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 1,
+          "exit_code": 0,
+          "passed": 13,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 524
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14017",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 2,
+      "latency_ms": 37863,
+      "prompt_tokens": 7675,
+      "completion_tokens": 307,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "expressions.tests.BasicExpressionsTests.test_boolean_expression_combined",
+        "expressions.tests.BasicExpressionsTests.test_boolean_expression_combined_with_empty_Q"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=2)",
+      "patch_diff": "diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py\nindex c957ffa564..7a513efad1 100644\n--- a/django/db/models/query_utils.py\n+++ b/django/db/models/query_utils.py\n@@ -64,6 +64,12 @@ class Q(tree.Node):\n     def __and__(self, other):\n         return self._combine(other, self.AND)\n \n+    def __rand__(self, other):\n+        return self._combine(other, self.AND)\n+\n+    def __ror__(self, other):\n+        return self._combine(other, self.OR)\n+\n     def __invert__(self):\n         obj = type(self)()\n         obj.add(self, self.AND)\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nSystem check identified no issues (0 silenced).\n\nCreating test database for alias 'default'...\nEE\n======================================================================\nERROR: test_boolean_expression_combined (expressions.tests.BasicExpressionsTests.test_boolean_expression_combined)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/expressions/tests.py\", line 819, in test_boolean_expression_combined\n    Employee.objects.filter(Q(salary__gte=30) & Exists(is_ceo)),\n                            ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~\n  File \"/workspace/django/db/models/query_utils.py\", line 65, in __and__\n    return self._combine(other, self.AND)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/django/db/models/query_utils.py\", line 44, in _combine\n    raise TypeError(other)\nTypeError: <django.db.models.expressions.Exists object at 0xffffac85fa70>\n\n======================================================================\nERROR: test_boolean_expression_combined_with_empty_Q (expressions.tests.BasicExpressionsTests.test_boolean_expression_combined_with_empty_Q)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/expressions/tests.py\", line 833, in test_boolean_expression_combined_with_empty_Q\n    Q() & Exists(is_poc),\n    ~~~~^~~~~~~~~~~~~~~~\n  File \"/workspace/django/db/models/query_utils.py\", line 65, in __and__\n    return self._combine(other, self.AND)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/django/db/models/query_utils.py\", line 44, in _combine\n    raise TypeError(other)\nTypeError: <django.db.models.expressions.Exists object at 0xffffac492570>\n\n----------------------------------------------------------------------\nRan 2 tests in 0.002s\n\nFAILED (errors=2)\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: Expected complete fenced patch blocks with FILE: paths."
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/models/query_utils.py",
+          "start": 17,
+          "end": 106
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/db/models/query_utils.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 0,
+          "passed": 141,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 640
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14155",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 1,
+      "latency_ms": 66985,
+      "prompt_tokens": 6074,
+      "completion_tokens": 191,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "urlpatterns_reverse.tests.ResolverMatchTests.test_repr",
+        "urlpatterns_reverse.tests.ResolverMatchTests.test_repr_functools_partial",
+        "urlpatterns_reverse.tests.ResolverMatchTests.test_resolver_match_on_request"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "Pass@1",
+      "patch_diff": "diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py\nindex 9b00e24509..147d8b25c2 100644\n--- a/django/urls/resolvers.py\n+++ b/django/urls/resolvers.py\n@@ -34,6 +34,10 @@ class ResolverMatch:\n         self.func = func\n         self.args = args\n         self.kwargs = kwargs\n+        if isinstance(func, functools.partial):\n+            self.func = func.func\n+            self.args = func.args + args\n+            self.kwargs = {**func.keywords, **kwargs}\n         self.url_name = url_name\n         self.route = route\n         self.tried = tried\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nSystem check identified no issues (0 silenced).\n\nFFFF.\n======================================================================\nFAIL: test_repr (urlpatterns_reverse.tests.ResolverMatchTests.test_repr)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/urlpatterns_reverse/tests.py\", line 1141, in test_repr\n    self.assertEqual(\nAssertionError: \"Reso[87 chars]name=no-kwargs, app_names=[], namespaces=[], r[32 chars])/$)\" != \"Reso[87 chars]name='no-kwargs', app_names=[], namespaces=[],[36 chars]/$')\"\n- ResolverMatch(func=urlpatterns_reverse.views.empty_view, args=('42', '37'), kwargs={}, url_name=no-kwargs, app_names=[], namespaces=[], route=^no_kwargs/([0-9]+)/([0-9]+)/$)\n+ ResolverMatch(func=urlpatterns_reverse.views.empty_view, args=('42', '37'), kwargs={}, url_name='no-kwargs', app_names=[], namespaces=[], route='^no_kwargs/([0-9]+)/([0-9]+)/$')\n?                                                                                                 +         +                                     +                              +\n\n\n======================================================================\nFAIL: test_repr_functools_partial (urlpatterns_reverse.tests.ResolverMatchTests.test_repr_functools_partial) (name='partial')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/urlpatterns_reverse/tests.py\", line 1161, in test_repr_functools_partial\n    self.assertEqual(\nAssertionError: \"ResolverMatch(func=urlpatterns_reverse.views.empty_view, arg[107 chars]al/)\" != \"ResolverMatch(func=functools.partial(<function empty_view at[132 chars]l/')\"\n- ResolverMatch(func=urlpatterns_reverse.views.empty_view, args=(), kwargs={'template_name': 'template.html'}, url_name=partial, app_names=[], namespaces=[], route=partial/)\n+ ResolverMatch(func=functools.partial(<function empty_",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/urls/resolvers.py",
+          "start": 7,
+          "end": 96
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 1,
+          "files": [
+            "django/urls/resolvers.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 1,
+          "exit_code": 0,
+          "passed": 58,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 1041
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14238",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 39409,
+      "prompt_tokens": 6203,
+      "completion_tokens": 134,
+      "attribution": "Pass@1",
+      "error_message": "",
+      "executed_tests": [
+        "model_fields.test_autofield.AutoFieldInheritanceTests.test_issubclass_of_autofield",
+        "model_options.test_default_pk.TestDefaultPK.test_default_auto_field_setting_bigautofield_subclass"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": true,
+      "agent_stop_reason": "Pass@1",
+      "patch_diff": "diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py\nindex 0f53d9c30b..0567dd8ec2 100644\n--- a/django/db/models/fields/__init__.py\n+++ b/django/db/models/fields/__init__.py\n@@ -2524,7 +2524,11 @@ class AutoFieldMeta(type):\n         return isinstance(instance, self._subclasses) or super().__instancecheck__(instance)\n \n     def __subclasscheck__(self, subclass):\n-        return subclass in self._subclasses or super().__subclasscheck__(subclass)\n+        return (\n+            subclass in self._subclasses or\n+            any(issubclass(subclass, cls) for cls in self._subclasses) or\n+            super().__subclasscheck__(subclass)\n+        )\n \n \n class AutoField(AutoFieldMixin, IntegerField, metaclass=AutoFieldMeta):\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nSystem check identified no issues (0 silenced).\n\n..\n----------------------------------------------------------------------\nRan 2 tests in 0.001s\n\nOK\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 1
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/models/fields/__init__.py",
+          "start": 2477,
+          "end": 2554
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 1,
+          "files": [
+            "django/db/models/fields/__init__.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 1,
+          "exit_code": 0,
+          "passed": 35,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 1421
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14382",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 2,
+      "latency_ms": 127703,
+      "prompt_tokens": 5673,
+      "completion_tokens": 213,
+      "attribution": "RecoveredAfterReflect(iter=2)",
+      "error_message": "",
+      "executed_tests": [
+        "admin_scripts.tests.StartApp.test_trailing_slash_in_target_app_directory_name"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": true,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=2)",
+      "patch_diff": "diff --git a/django/core/management/templates.py b/django/core/management/templates.py\nindex 8dc6068286..f248ab1b71 100644\n--- a/django/core/management/templates.py\n+++ b/django/core/management/templates.py\n@@ -74,7 +74,7 @@ class TemplateCommand(BaseCommand):\n                 raise CommandError(e)\n         else:\n             if app_or_project == 'app':\n-                self.validate_name(os.path.basename(target), 'directory')\n+                self.validate_name(os.path.basename(target.rstrip(os.sep)), 'directory')\n             top_dir = os.path.abspath(os.path.expanduser(target))\n             if not os.path.exists(top_dir):\n                 raise CommandError(\"Destination directory '%s' does not \"\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 tests.\nSystem check identified no issues (0 silenced).\n\n.\n----------------------------------------------------------------------\nRan 1 test in 0.302s\n\nOK\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/core/management/templates.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/core/management/templates.py",
+          "start": 52,
+          "end": 141
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/core/management/templates.py"
+          ],
+          "mode": "lines"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 0,
+          "passed": 32,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 4274
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14411",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 2,
+      "latency_ms": 38792,
+      "prompt_tokens": 19251,
+      "completion_tokens": 1152,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "auth_tests.test_forms"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=2)",
+      "patch_diff": "diff --git a/django/contrib/admin/helpers.py b/django/contrib/admin/helpers.py\nindex 6f0be6b148..e72b8a3795 100644\n--- a/django/contrib/admin/helpers.py\n+++ b/django/contrib/admin/helpers.py\n@@ -182,13 +182,16 @@ class AdminReadonlyField:\n         self.is_checkbox = False\n         self.is_readonly = True\n         self.empty_value_display = model_admin.get_empty_value_display()\n+        self.is_readonly_widget = False\n \n     def label_tag(self):\n         attrs = {}\n         if not self.is_first:\n             attrs[\"class\"] = \"inline\"\n         label = self.field['label']\n-        return format_html('<label{}>{}{}</label>', flatatt(attrs), capfirst(label), self.form.label_suffix)\n+        if self.is_readonly_widget:\n+            return format_html('<label{}>{}{}</label>', flatatt(attrs), capfirst(label), self.form.label_suffix)\n+        return format_html('<label for=\"{}\"{}>{}{}</label>', self.field['name'], flatatt(attrs), capfirst(label), self.form.label_suffix)\n \n     def get_admin_url(self, remote_field, remote_obj):\n         url_name = 'admin:%s_%s_change' % (\n@@ -214,6 +217,7 @@ class AdminReadonlyField:\n                 # This isn't elegant but suffices for contrib.auth's\n                 # ReadOnlyPasswordHashWidget.\n                 if getattr(widget, 'read_only', False):\n+                    self.is_readonly_widget = True\n                     return widget.render(field, value)\n             if f is None:\n                 if getattr(attr, 'boolean', False):\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 84 tests.\nSystem check identified no issues (0 silenced).\n\nCreating test database for alias 'default'...\n.................................................................................F..\n======================================================================\nFAIL: test_label (auth_tests.test_forms.ReadOnlyPasswordHashTest.test_label)\nReadOnlyPasswordHashWidget doesn't contain a for attribute in the\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/auth_tests/test_forms.py\", line 1038, in test_label\n    self.assertEqual(bound_field.field.widget.id_for_label('id'), None)\nAssertionError: 'id' != None\n\n----------------------------------------------------------------------\nRan 84 tests in 0.060s\n\nFAILED (failures=1)\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/contrib/admin/helpers.py",
+          "start": 128,
+          "end": 217
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/contrib/admin/helpers.py: empty or unchanged file."
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/contrib/admin/helpers.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 0,
+          "passed": 74,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 587
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14534",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 2,
+      "latency_ms": 82190,
+      "prompt_tokens": 16213,
+      "completion_tokens": 427,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "forms_tests.tests.test_forms.FormsTestCase.test_iterable_boundfield_select"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=2)",
+      "patch_diff": "diff --git a/django/forms/boundfield.py b/django/forms/boundfield.py\nindex 2ff8b0ee26..c93959b1e3 100644\n--- a/django/forms/boundfield.py\n+++ b/django/forms/boundfield.py\n@@ -277,7 +277,7 @@ class BoundWidget:\n \n     @property\n     def id_for_label(self):\n-        return 'id_%s_%s' % (self.data['name'], self.data['index'])\n+        return self.data['attrs']['id']\n \n     @property\n     def choice_label(self):\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 test(s).\nSystem check identified no issues (0 silenced).\n\nE\n======================================================================\nERROR: test_iterable_boundfield_select (forms_tests.tests.test_forms.FormsTestCase.test_iterable_boundfield_select)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/forms_tests/tests/test_forms.py\", line 723, in test_iterable_boundfield_select\n    self.assertEqual(fields[0].id_for_label, None)\n                     ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/django/forms/boundfield.py\", line 280, in id_for_label\n    return self.data['attrs']['id']\n           ~~~~~~~~~~~~~~~~~~^^^^^^\nKeyError: 'id'\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/forms/boundfield.py: empty or unchanged file."
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/forms/boundfield.py",
+          "start": 222,
+          "end": 284
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/forms/boundfield.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 0,
+          "passed": 99,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 488
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14580",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 58236,
+      "prompt_tokens": 12234,
+      "completion_tokens": 541,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "migrations.test_writer.WriterTests.test_serialize_type_model"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=3)",
+      "patch_diff": "diff --git a/django/db/migrations/writer.py b/django/db/migrations/writer.py\nindex 4918261fb0..b1e38dc193 100644\n--- a/django/db/migrations/writer.py\n+++ b/django/db/migrations/writer.py\n@@ -170,6 +170,13 @@ class MigrationWriter:\n         else:\n             imports.add(\"from django.db import migrations\")\n \n+        # If the migration's bases reference models.Model (e.g. a mixin\n+        # combined with an abstract model), ensure models is imported.\n+        if \"models.\" in items.get(\"bases\", \"\"):\n+            if \"from django.db import migrations, models\" not in imports:\n+                imports.discard(\"from django.db import migrations\")\n+                imports.add(\"from django.db import migrations, models\")\n+\n         # Sort imports by the package / module to be imported (the part after\n         # \"from\" in \"from ... import ...\" or after \"import\" in \"import ...\").\n         sorted_imports = sorted(imports, key=lambda i: i.split()[1])\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 test(s).\nSystem check identified no issues (0 silenced).\n\nF\n======================================================================\nFAIL: test_serialize_type_model (migrations.test_writer.WriterTests.test_serialize_type_model)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/migrations/test_writer.py\", line 663, in test_serialize_type_model\n    self.assertSerializedResultEqual(\n  File \"/workspace/tests/migrations/test_writer.py\", line 221, in assertSerializedResultEqual\n    self.assertEqual(MigrationWriter.serialize(value), target)\nAssertionError: Tuples differ: (\"('models.Model', set())\", set()) != (\"('models.Model', {'from django.db import models'})\", set())\n\nFirst differing element 0:\n\"('models.Model', set())\"\n\"('models.Model', {'from django.db import models'})\"\n\n- (\"('models.Model', set())\", set())\n+ (\"('models.Model', {'from django.db import models'})\", set())\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (failures=1)\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 0
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: Expected complete fenced patch blocks with FILE: paths."
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/migrations/writer.py",
+          "start": 93,
+          "end": 182
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 2,
+          "reason": "PatchApplyError: django/db/migrations/writer.py: empty or unchanged file."
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/migrations/writer.py",
+          "start": 1,
+          "end": 88
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 3,
+          "files": [
+            "django/db/migrations/writer.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 3,
+          "exit_code": 0,
+          "passed": 40,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 520
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14608",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 49405,
+      "prompt_tokens": 16197,
+      "completion_tokens": 630,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "forms_tests.tests.test_formsets.FormsFormsetTestCase.test_non_form_errors",
+        "admin_views.tests.AdminViewListEditable.test_non_form_errors_is_errorlist"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=3)",
+      "patch_diff": "diff --git a/django/forms/formsets.py b/django/forms/formsets.py\nindex a89c35599f..72348505f5 100644\n--- a/django/forms/formsets.py\n+++ b/django/forms/formsets.py\n@@ -333,7 +333,7 @@ class BaseFormSet:\n         self._non_form_errors.\n         \"\"\"\n         self._errors = []\n-        self._non_form_errors = self.error_class()\n+        self._non_form_errors = self.error_class(error_class='nonform')\n         empty_forms_count = 0\n \n         if not self.is_bound:  # Stop further processing.\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 2 test(s).\nSystem check identified no issues (1 silenced).\n\nCreating test database for alias 'default'...\nFF\n======================================================================\nFAIL: test_non_form_errors_is_errorlist (admin_views.tests.AdminViewListEditable.test_non_form_errors_is_errorlist)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/admin_views/tests.py\", line 3351, in test_non_form_errors_is_errorlist\n    self.assertEqual(\nAssertionError: '<ul class=\"errorlist\"><li>Grace is not a Zombie</li></ul>' != '<ul class=\"errorlist nonform\"><li>Grace is not a Zombie</li></ul>'\n\n======================================================================\nFAIL: test_non_form_errors (forms_tests.tests.test_formsets.FormsFormsetTestCase.test_non_form_errors)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/forms_tests/tests/test_formsets.py\", line 995, in test_non_form_errors\n    self.assertEqual(\nAssertionError: '<ul class=\"errorlist\"><li>You may only specify a drink once.</li></ul>' != '<ul class=\"errorlist nonform\"><li>You may only specify a drink once.</li></ul>'\n\n----------------------------------------------------------------------\nRan 2 tests in 0.117s\n\nFAILED (failures=2)\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: Expected complete fenced patch blocks with FILE: paths."
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 2,
+          "reason": "PatchApplyError: django/forms/formsets.py: empty or unchanged file."
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/forms/formsets.py",
+          "start": 265,
+          "end": 354
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 3,
+          "files": [
+            "django/forms/formsets.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 3,
+          "exit_code": 0,
+          "passed": 183,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 5164
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14667",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 657623,
+      "prompt_tokens": 9315,
+      "completion_tokens": 416,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "Exceeded max_iterations (3) without passing tests",
+      "executed_tests": [
+        "defer.tests.DeferTests.test_defer_only_chaining"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "LogicOrContextMiss",
+      "patch_diff": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 8837881579..88e33a6698 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -2086,7 +2086,10 @@ class Query(BaseExpression):\n             self.deferred_loading = existing.union(field_names), True\n         else:\n             # Remove names from the set of any existing \"immediate load\" names.\n-            self.deferred_loading = existing.difference(field_names), False\n+            if field_names:\n+                self.deferred_loading = existing.difference(field_names), False\n+            else:\n+                self.deferred_loading = existing, True\n \n     def add_immediate_loading(self, field_names):\n         \"\"\"\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 test(s).\nSystem check identified no issues (0 silenced).\n\nCreating test database for alias 'default'...\nF\n======================================================================\nFAIL: test_defer_only_chaining (defer.tests.DeferTests.test_defer_only_chaining)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/defer/tests.py\", line 55, in test_defer_only_chaining\n    self.assert_delayed(qs.only('name').defer('name').defer('value')[0], 1)\n  File \"/workspace/tests/defer/tests.py\", line 18, in assert_delayed\n    self.assertEqual(count, num)\nAssertionError: 0 != 1\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=1)\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/models/sql/query.py",
+          "start": 2046,
+          "end": 2135
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: Expected complete fenced patch blocks with FILE: paths."
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/db/models/sql/query.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 1,
+          "passed": 26,
+          "failed": 0,
+          "all_passed": false,
+          "duration_ms": 445
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 3,
+          "files": [
+            "django/db/models/sql/query.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 3,
+          "exit_code": 1,
+          "passed": 26,
+          "failed": 0,
+          "all_passed": false,
+          "duration_ms": 446
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14672",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 2,
+      "latency_ms": 58102,
+      "prompt_tokens": 5915,
+      "completion_tokens": 229,
+      "attribution": "VerifiedNoP2P(DuplicatePatchCircuitBreak,iter=2)",
+      "error_message": "Duplicate patch detected; circuit breaker triggered",
+      "executed_tests": [
+        "invalid_models_tests.test_models.MultipleAutoFieldsTests.test_multiple_autofields",
+        "invalid_models_tests.test_models.FieldNamesTests.test_db_column_clash",
+        "invalid_models_tests.test_models.FieldNamesTests.test_ending_with_underscore",
+        "invalid_models_tests.test_models.FieldNamesTests.test_including_separator",
+        "invalid_models_tests.test_models.FieldNamesTests.test_pk",
+        "invalid_models_tests.test_models.JSONFieldTests.test_check_jsonfield",
+        "invalid_models_tests.test_models.JSONFieldTests.test_check_jsonfield_required_db_features",
+        "invalid_models_tests.test_models.JSONFieldTests.test_ordering_pointing_to_json_field_value",
+        "m2m_through.tests.M2mThroughToFieldsTests.test_choices",
+        "m2m_through.tests.M2mThroughToFieldsTests.test_retrieval",
+        "invalid_models_tests.test_models.UniqueTogetherTests.test_list_containing_non_iterable",
+        "invalid_models_tests.test_models.UniqueTogetherTests.test_non_iterable",
+        "invalid_models_tests.test_models.UniqueTogetherTests.test_non_list",
+        "invalid_models_tests.test_models.UniqueTogetherTests.test_pointing_to_fk",
+        "invalid_models_tests.test_models.UniqueTogetherTests.test_pointing_to_m2m",
+        "invalid_models_tests.test_models.UniqueTogetherTests.test_pointing_to_missing_field",
+        "invalid_models_tests.test_models.UniqueTogetherTests.test_valid_model",
+        "invalid_models_tests.test_models.IndexTogetherTests.test_list_containing_non_iterable",
+        "invalid_models_tests.test_models.IndexTogetherTests.test_non_iterable",
+        "invalid_models_tests.test_models.IndexTogetherTests.test_non_list",
+        "invalid_models_tests.test_models.IndexTogetherTests.test_pointing_to_fk",
+        "invalid_models_tests.test_models.IndexTogetherTests.test_pointing_to_m2m_field",
+        "invalid_models_tests.test_models.IndexTogetherTests.test_pointing_to_missing_field",
+        "invalid_models_tests.test_models.IndexTogetherTests.test_pointing_to_non_local_field",
+        "invalid_models_tests.test_models.ShadowingFieldsTests.test_field_name_clash_with_child_accessor",
+        "invalid_models_tests.test_models.ShadowingFieldsTests.test_field_name_clash_with_m2m_through",
+        "invalid_models_tests.test_models.ShadowingFieldsTests.test_id_clash",
+        "invalid_models_tests.test_models.ShadowingFieldsTests.test_inheritance_clash",
+        "invalid_models_tests.test_models.ShadowingFieldsTests.test_multigeneration_inheritance",
+        "invalid_models_tests.test_models.ShadowingFieldsTests.test_multiinheritance_clash",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index_complex_expression_custom_lookup",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index_pointing_to_fk",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index_pointing_to_m2m_field",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index_pointing_to_missing_field",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index_pointing_to_missing_field_nested",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index_pointing_to_non_local_field",
+        "invalid_models_tests.test_models.IndexesTests.test_func_index_required_db_features",
+        "invalid_models_tests.test_models.IndexesTests.test_index_with_condition",
+        "invalid_models_tests.test_models.IndexesTests.test_index_with_condition_required_db_features",
+        "invalid_models_tests.test_models.IndexesTests.test_index_with_include",
+        "invalid_models_tests.test_models.IndexesTests.test_index_with_include_required_db_features",
+        "invalid_models_tests.test_models.IndexesTests.test_max_name_length",
+        "invalid_models_tests.test_models.IndexesTests.test_name_constraints",
+        "invalid_models_tests.test_models.IndexesTests.test_pointing_to_fk",
+        "invalid_models_tests.test_models.IndexesTests.test_pointing_to_m2m_field",
+        "invalid_models_tests.test_models.IndexesTests.test_pointing_to_missing_field",
+        "invalid_models_tests.test_models.IndexesTests.test_pointing_to_non_local_field",
+        "m2m_through.tests.M2mThroughReferentialTests.test_add_on_symmetrical_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughReferentialTests.test_self_referential_empty_qs",
+        "m2m_through.tests.M2mThroughReferentialTests.test_self_referential_non_symmetrical_both",
+        "m2m_through.tests.M2mThroughReferentialTests.test_self_referential_non_symmetrical_clear_first_side",
+        "m2m_through.tests.M2mThroughReferentialTests.test_self_referential_non_symmetrical_first_side",
+        "m2m_through.tests.M2mThroughReferentialTests.test_self_referential_non_symmetrical_second_side",
+        "m2m_through.tests.M2mThroughReferentialTests.test_self_referential_symmetrical",
+        "m2m_through.tests.M2mThroughReferentialTests.test_set_on_symmetrical_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughReferentialTests.test_through_fields_self_referential",
+        "invalid_models_tests.test_models.OtherModelTests.test_just_order_with_respect_to_no_errors",
+        "invalid_models_tests.test_models.OtherModelTests.test_just_ordering_no_errors",
+        "invalid_models_tests.test_models.OtherModelTests.test_lazy_reference_checks",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_autogenerated_table_name_clash",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_autogenerated_table_name_clash_database_routers_installed",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_field_table_name_clash",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_field_table_name_clash_database_routers_installed",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_table_name_clash",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_table_name_clash_database_routers_installed",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_to_concrete_and_proxy_allowed",
+        "invalid_models_tests.test_models.OtherModelTests.test_m2m_unmanaged_shadow_models_not_checked",
+        "invalid_models_tests.test_models.OtherModelTests.test_name_beginning_with_underscore",
+        "invalid_models_tests.test_models.OtherModelTests.test_name_contains_double_underscores",
+        "invalid_models_tests.test_models.OtherModelTests.test_name_ending_with_underscore",
+        "invalid_models_tests.test_models.OtherModelTests.test_non_valid",
+        "invalid_models_tests.test_models.OtherModelTests.test_onetoone_with_explicit_parent_link_parent_model",
+        "invalid_models_tests.test_models.OtherModelTests.test_onetoone_with_parent_model",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_allows_registered_lookups",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_non_iterable",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_multiple_times_to_model_fields",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_foreignkey_field",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_lookup_not_transform",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_missing_field",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_missing_foreignkey_field",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_missing_related_field",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_missing_related_model_field",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_non_related_field",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_related_model_pk",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_pointing_to_two_related_model_field",
+        "invalid_models_tests.test_models.OtherModelTests.test_ordering_with_order_with_respect_to",
+        "invalid_models_tests.test_models.OtherModelTests.test_property_and_related_field_accessor_clash",
+        "invalid_models_tests.test_models.OtherModelTests.test_single_primary_key",
+        "invalid_models_tests.test_models.OtherModelTests.test_swappable_missing_app",
+        "invalid_models_tests.test_models.OtherModelTests.test_swappable_missing_app_name",
+        "invalid_models_tests.test_models.OtherModelTests.test_two_m2m_through_same_model_with_different_through_fields",
+        "invalid_models_tests.test_models.OtherModelTests.test_two_m2m_through_same_relationship",
+        "invalid_models_tests.test_models.OtherModelTests.test_unique_primary_key",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_fk",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_joined_fields",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_joined_fields_complex_check",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_m2m_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_missing_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_non_local_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_pk",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_reverse_fk",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraint_pointing_to_reverse_o2o",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraints",
+        "invalid_models_tests.test_models.ConstraintsTests.test_check_constraints_required_db_features",
+        "invalid_models_tests.test_models.ConstraintsTests.test_deferrable_unique_constraint",
+        "invalid_models_tests.test_models.ConstraintsTests.test_deferrable_unique_constraint_required_db_features",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint_expression_custom_lookup",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint_pointing_to_fk",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint_pointing_to_m2m_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint_pointing_to_missing_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint_pointing_to_missing_field_nested",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint_pointing_to_non_local_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_func_unique_constraint_required_db_features",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_condition_pointing_to_joined_fields",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_condition_pointing_to_missing_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_pointing_to_fk",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_pointing_to_m2m_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_pointing_to_missing_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_pointing_to_non_local_field",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_pointing_to_reverse_o2o",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_with_condition",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_with_condition_required_db_features",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_with_include",
+        "invalid_models_tests.test_models.ConstraintsTests.test_unique_constraint_with_include_required_db_features",
+        "m2m_through.tests.M2mThroughTests.test_add_on_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_add_on_m2m_with_intermediate_model_callable_through_default",
+        "m2m_through.tests.M2mThroughTests.test_add_on_m2m_with_intermediate_model_value_required",
+        "m2m_through.tests.M2mThroughTests.test_add_on_m2m_with_intermediate_model_value_required_fails",
+        "m2m_through.tests.M2mThroughTests.test_add_on_reverse_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_clear_on_reverse_removes_all_the_m2m_relationships",
+        "m2m_through.tests.M2mThroughTests.test_clear_removes_all_the_m2m_relationships",
+        "m2m_through.tests.M2mThroughTests.test_create_on_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_create_on_m2m_with_intermediate_model_callable_through_default",
+        "m2m_through.tests.M2mThroughTests.test_create_on_m2m_with_intermediate_model_value_required",
+        "m2m_through.tests.M2mThroughTests.test_create_on_m2m_with_intermediate_model_value_required_fails",
+        "m2m_through.tests.M2mThroughTests.test_create_on_reverse_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_custom_related_name_doesnt_conflict_with_fky_related_name",
+        "m2m_through.tests.M2mThroughTests.test_custom_related_name_forward_empty_qs",
+        "m2m_through.tests.M2mThroughTests.test_custom_related_name_forward_non_empty_qs",
+        "m2m_through.tests.M2mThroughTests.test_custom_related_name_reverse_empty_qs",
+        "m2m_through.tests.M2mThroughTests.test_custom_related_name_reverse_non_empty_qs",
+        "m2m_through.tests.M2mThroughTests.test_filter_on_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_get_on_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_get_or_create_on_m2m_with_intermediate_model_value_required",
+        "m2m_through.tests.M2mThroughTests.test_get_or_create_on_m2m_with_intermediate_model_value_required_fails",
+        "m2m_through.tests.M2mThroughTests.test_order_by_relational_field_through_model",
+        "m2m_through.tests.M2mThroughTests.test_query_first_model_by_intermediate_model_attribute",
+        "m2m_through.tests.M2mThroughTests.test_query_model_by_attribute_name_of_related_model",
+        "m2m_through.tests.M2mThroughTests.test_query_model_by_custom_related_name",
+        "m2m_through.tests.M2mThroughTests.test_query_model_by_intermediate_can_return_non_unique_queryset",
+        "m2m_through.tests.M2mThroughTests.test_query_model_by_related_model_name",
+        "m2m_through.tests.M2mThroughTests.test_query_second_model_by_intermediate_model_attribute",
+        "m2m_through.tests.M2mThroughTests.test_remove_on_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_remove_on_m2m_with_intermediate_model_multiple",
+        "m2m_through.tests.M2mThroughTests.test_remove_on_reverse_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_retrieve_intermediate_items",
+        "m2m_through.tests.M2mThroughTests.test_retrieve_reverse_intermediate_items",
+        "m2m_through.tests.M2mThroughTests.test_reverse_inherited_m2m_with_through_fields_list_hashable",
+        "m2m_through.tests.M2mThroughTests.test_set_on_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_set_on_m2m_with_intermediate_model_callable_through_default",
+        "m2m_through.tests.M2mThroughTests.test_set_on_m2m_with_intermediate_model_value_required",
+        "m2m_through.tests.M2mThroughTests.test_set_on_m2m_with_intermediate_model_value_required_fails",
+        "m2m_through.tests.M2mThroughTests.test_set_on_reverse_m2m_with_intermediate_model",
+        "m2m_through.tests.M2mThroughTests.test_update_or_create_on_m2m_with_intermediate_model_value_required",
+        "m2m_through.tests.M2mThroughTests.test_update_or_create_on_m2m_with_intermediate_model_value_required_fails"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "DuplicatePatchCircuitBreak",
+      "patch_diff": "diff --git a/django/db/models/fields/reverse_related.py b/django/db/models/fields/reverse_related.py\nindex ccc2223a5f..65950590e2 100644\n--- a/django/db/models/fields/reverse_related.py\n+++ b/django/db/models/fields/reverse_related.py\n@@ -310,7 +310,7 @@ class ManyToManyRel(ForeignObjectRel):\n     def identity(self):\n         return super().identity + (\n             self.through,\n-            self.through_fields,\n+            make_hashable(self.through_fields),\n             self.db_constraint,\n         )\n \n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 167 test(s).\nSystem check identified no issues (0 silenced).\n\nCreating test database for alias 'default'...\nCreating test database for alias 'other'...\n.......................................................................................................................................................................\n----------------------------------------------------------------------\nRan 167 tests in 0.068s\n\nOK\nDestroying test database for alias 'default'...\nDestroying test database for alias 'other'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 1
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/models/fields/reverse_related.py",
+          "start": 255,
+          "end": 330
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 1,
+          "files": [
+            "django/db/models/fields/reverse_related.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 1,
+          "exit_code": 2,
+          "passed": 0,
+          "failed": 0,
+          "all_passed": false,
+          "duration_ms": 7720
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14730",
+      "repo": "django/django",
+      "status": "LLM_API_ERROR",
+      "passed": false,
+      "iterations": 1,
+      "latency_ms": 49684,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "attribution": "OutputTruncated",
+      "error_message": "LLMGatewayError: Upstream stream interrupted after partial output on model=deepseek-chat: Upstream stream truncated by max token length (finish_reason=length, model=deepseek-chat)",
+      "executed_tests": [],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "",
+      "patch_diff": "",
+      "test_log_excerpt": "",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14752",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 1,
+      "latency_ms": 27088,
+      "prompt_tokens": 4905,
+      "completion_tokens": 251,
+      "attribution": "Pass@1",
+      "error_message": "",
+      "executed_tests": [
+        "admin_views.test_autocomplete_view.AutocompleteJsonViewTests.test_serialize_result"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": true,
+      "agent_stop_reason": "Pass@1",
+      "patch_diff": "diff --git a/django/contrib/admin/views/autocomplete.py b/django/contrib/admin/views/autocomplete.py\nindex 3903e4c98c..9abc3bc514 100644\n--- a/django/contrib/admin/views/autocomplete.py\n+++ b/django/contrib/admin/views/autocomplete.py\n@@ -26,12 +26,19 @@ class AutocompleteJsonView(BaseListView):\n         context = self.get_context_data()\n         return JsonResponse({\n             'results': [\n-                {'id': str(getattr(obj, to_field_name)), 'text': str(obj)}\n+                self.serialize_result(obj, to_field_name)\n                 for obj in context['object_list']\n             ],\n             'pagination': {'more': context['page_obj'].has_next()},\n         })\n \n+    def serialize_result(self, obj, to_field_name):\n+        \"\"\"\n+        Convert the provided model object to a dictionary that is added to the\n+        results list.\n+        \"\"\"\n+        return {'id': str(getattr(obj, to_field_name)), 'text': str(obj)}\n+\n     def get_paginator(self, *args, **kwargs):\n         \"\"\"Use the ModelAdmin's paginator.\"\"\"\n         return self.model_admin.get_paginator(self.request, *args, **kwargs)\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 test(s).\nSystem check identified no issues (1 silenced).\n\nCreating test database for alias 'default'...\n.\n----------------------------------------------------------------------\nRan 1 test in 0.066s\n\nOK\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/contrib/admin/views/autocomplete.py",
+          "start": 1,
+          "end": 71
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 1,
+          "files": [
+            "django/contrib/admin/views/autocomplete.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 1,
+          "exit_code": 0,
+          "passed": 11,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 695
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14787",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 1,
+      "latency_ms": 32519,
+      "prompt_tokens": 3757,
+      "completion_tokens": 160,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "decorators.tests"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "Pass@1",
+      "patch_diff": "diff --git a/django/utils/decorators.py b/django/utils/decorators.py\nindex 5c9a5d01c7..496d03f536 100644\n--- a/django/utils/decorators.py\n+++ b/django/utils/decorators.py\n@@ -81,8 +81,10 @@ def method_decorator(decorator, name=''):\n     if not hasattr(decorator, '__iter__'):\n         update_wrapper(_dec, decorator)\n     # Change the name to aid debugging.\n-    obj = decorator if hasattr(decorator, '__name__') else decorator.__class__\n-    _dec.__name__ = 'method_decorator(%s)' % obj.__name__\n+    if hasattr(decorator, '__name__'):\n+        _dec.__name__ = 'method_decorator(%s)' % decorator.__name__\n+    else:\n+        _dec.__name__ = 'method_decorator(%s)' % decorator.__class__.__name__\n     return _dec\n \n \n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 21 test(s).\nSystem check identified no issues (0 silenced).\n\n...........F.........\n======================================================================\nFAIL: test_wrapper_assignments (decorators.tests.MethodDecoratorTests.test_wrapper_assignments)\n@method_decorator preserves wrapper assignments.\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/decorators/tests.py\", line 448, in test_wrapper_assignments\n    self.assertEqual(func_name, 'method')\nAssertionError: None != 'method'\n\n----------------------------------------------------------------------\nRan 21 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/utils/decorators.py",
+          "start": 28,
+          "end": 117
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 1,
+          "files": [
+            "django/utils/decorators.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 1,
+          "exit_code": 0,
+          "passed": 9,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 533
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14855",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 3,
+      "latency_ms": 63631,
+      "prompt_tokens": 8196,
+      "completion_tokens": 222,
+      "attribution": "VerifiedPriorCandidate(DuplicatePatchCircuitBreak,iter=3)",
+      "error_message": "Duplicate patch detected; circuit breaker triggered",
+      "executed_tests": [
+        "admin_views.tests.ReadonlyTest.test_readonly_foreignkey_links_custom_admin_site"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": true,
+      "agent_stop_reason": "DuplicatePatchCircuitBreak",
+      "patch_diff": "diff --git a/django/contrib/admin/helpers.py b/django/contrib/admin/helpers.py\nindex dd154f72ee..35108cc359 100644\n--- a/django/contrib/admin/helpers.py\n+++ b/django/contrib/admin/helpers.py\n@@ -209,7 +209,7 @@ class AdminReadonlyField:\n             remote_field.model._meta.model_name,\n         )\n         try:\n-            url = reverse(url_name, args=[quote(remote_obj.pk)])\n+            url = reverse(url_name, args=[quote(remote_obj.pk)], current_app=self.model_admin.admin_site.name)\n             return format_html('<a href=\"{}\">{}</a>', url, remote_obj)\n         except NoReverseMatch:\n             return str(remote_obj)\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 test(s).\nSystem check identified no issues (1 silenced).\n\nCreating test database for alias 'default'...\n.\n----------------------------------------------------------------------\nRan 1 test in 0.073s\n\nOK\nDestroying test database for alias 'default'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/contrib/admin/helpers.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/contrib/admin/helpers.py",
+          "start": 187,
+          "end": 276
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/contrib/admin/helpers.py"
+          ],
+          "mode": "lines"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 1,
+          "passed": 158,
+          "failed": 0,
+          "all_passed": false,
+          "duration_ms": 4254
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14915",
+      "repo": "django/django",
+      "status": "LLM_API_ERROR",
+      "passed": false,
+      "iterations": 1,
+      "latency_ms": 62802,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "attribution": "LLMApiError",
+      "error_message": "LLMGatewayError: Upstream stream interrupted after partial output on model=deepseek-chat: LLM stream stalled without content",
+      "executed_tests": [],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "",
+      "patch_diff": "",
+      "test_log_excerpt": "",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14997",
+      "repo": "django/django",
+      "status": "CIRCUIT_BROKEN",
+      "passed": false,
+      "iterations": 3,
+      "latency_ms": 26982,
+      "prompt_tokens": 10227,
+      "completion_tokens": 335,
+      "attribution": "PatchApplyError",
+      "error_message": "PatchApplyError: django/db/backends/sqlite3/schema.py: empty or unchanged file.",
+      "executed_tests": [
+        "backends.test_ddl_references.ExpressionsTests.test_rename_table_references_without_alias",
+        "migrations.test_operations.OperationTests.test_alter_field_with_func_index",
+        "migrations.test_operations.OperationTests.test_alter_field_with_func_unique_constraint"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "PatchApplyError",
+      "patch_diff": "",
+      "test_log_excerpt": "",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 0
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: Expected complete fenced patch blocks with FILE: paths."
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/backends/sqlite3/schema.py",
+          "start": 76,
+          "end": 165
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 2,
+          "reason": "PatchApplyError: django/db/backends/sqlite3/schema.py: empty or unchanged file."
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 3,
+          "reason": "PatchApplyError: django/db/backends/sqlite3/schema.py: empty or unchanged file."
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-14999",
+      "repo": "django/django",
+      "status": "SUCCESS",
+      "passed": true,
+      "iterations": 2,
+      "latency_ms": 32259,
+      "prompt_tokens": 21562,
+      "completion_tokens": 430,
+      "attribution": "RecoveredAfterReflect(iter=2)",
+      "error_message": "",
+      "executed_tests": [
+        "migrations.test_operations.OperationTests.test_rename_model_with_db_table_noop"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": true,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=2)",
+      "patch_diff": "diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py\nindex 982816be3a..6099dbaf7c 100644\n--- a/django/db/migrations/operations/models.py\n+++ b/django/db/migrations/operations/models.py\n@@ -326,6 +326,8 @@ class RenameModel(ModelOperation):\n                 old_model._meta.db_table,\n                 new_model._meta.db_table,\n             )\n+            if old_model._meta.db_table == new_model._meta.db_table:\n+                return\n             # Alter the fields pointing to us\n             for related_object in old_model._meta.related_objects:\n                 if related_object.related_model == old_model:\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 1 test(s).\nSystem check identified no issues (0 silenced).\n\nCreating test database for alias 'default'...\nCreating test database for alias 'other'...\n.\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nOK\nDestroying test database for alias 'default'...\nDestroying test database for alias 'other'...\n",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/db/backends/base/schema.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/db/backends/base/schema.py",
+          "start": 443,
+          "end": 532
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/db/migrations/operations/models.py",
+          "start": 264,
+          "end": 353
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/db/migrations/operations/models.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 0,
+          "passed": 53,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 615
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-15061",
+      "repo": "django/django",
+      "status": "VERIFICATION_FAILED",
+      "passed": false,
+      "iterations": 2,
+      "latency_ms": 656828,
+      "prompt_tokens": 9003,
+      "completion_tokens": 94,
+      "attribution": "HeldOutTestFailed",
+      "error_message": "",
+      "executed_tests": [
+        "forms_tests.field_tests.test_multivaluefield.MultiValueFieldTest.test_form_as_table",
+        "forms_tests.field_tests.test_multivaluefield.MultiValueFieldTest.test_form_as_table_data",
+        "forms_tests.field_tests.test_splitdatetimefield.SplitDateTimeFieldTest.test_form_as_table"
+      ],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "RecoveredAfterReflect(iter=2)",
+      "patch_diff": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 00c19e2c55..7307f3b15b 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -848,11 +848,6 @@ class MultiWidget(Widget):\n         context['widget']['subwidgets'] = subwidgets\n         return context\n \n-    def id_for_label(self, id_):\n-        if id_:\n-            id_ += '_0'\n-        return id_\n-\n     def value_from_datadict(self, data, files, name):\n         return [\n             widget.value_from_datadict(data, files, name + widget_name)\n",
+      "test_log_excerpt": "Testing against Django installed in '/workspace/django'\nFound 3 test(s).\nSystem check identified no issues (0 silenced).\n\nFFF\n======================================================================\nFAIL: test_form_as_table (forms_tests.field_tests.test_multivaluefield.MultiValueFieldTest.test_form_as_table)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/forms_tests/field_tests/test_multivaluefield.py\", line 141, in test_form_as_table\n    self.assertHTMLEqual(\n  File \"/workspace/django/test/testcases.py\", line 810, in assertHTMLEqual\n    self.fail(self._formatMessage(msg, standardMsg))\nAssertionError: <tr>\n<th>\n<label for=\"id_field1\">\nField1:\n</label>\n</th><td>\n<input id=\"id_field [truncated]... != <tr>\n<th>\n<label>\nField1:\n</label>\n</th><td>\n<input id=\"id_field1_0\" name=\"field [truncated]...\n  <tr>\n  <th>\n- <label for=\"id_field1\">\n+ <label>\n\n[... 45 lines truncated ...]\n\n  <input id=\"id_field1_0\" name=\"field1_0\" required type=\"text\" value=\"some text\"><select id=\"id_field1_1\" multiple name=\"field1_1\" required>\n  <option selected value=\"J\">\n  John\n  </option><option selected value=\"P\">\n  Paul\n  </option><option value=\"G\">\n  George\n  </option><option value=\"R\">\n  Ringo\n  </option>\n  </select><input id=\"id_field1_2_0\" name=\"field1_2_0\" required type=\"text\" value=\"2007-04-25\"><input id=\"id_field1_2_1\" name=\"field1_2_1\" required type=\"text\" value=\"06:24:00\">\n  </td>\n  </tr>\n\n======================================================================\nFAIL: test_form_as_table (forms_tests.field_tests.test_splitdatetimefield.SplitDateTimeFieldTest.test_form_as_table)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/tests/forms_tests/field_tests/test_splitdatetimefield.py\", line 69, in test_form_as_table\n    self.assertHTMLEqual(\n  File \"/workspace/django/test/testcases.py\", line 810, in assertHTMLEqual\n    self.fail(self._f",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 2
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: Expected complete fenced patch blocks with FILE: paths."
+        },
+        {
+          "event": "source_read",
+          "trigger": "model",
+          "file": "django/forms/widgets.py",
+          "start": 768,
+          "end": 857
+        },
+        {
+          "event": "patch_generated",
+          "iteration": 2,
+          "files": [
+            "django/forms/widgets.py"
+          ],
+          "mode": "search"
+        },
+        {
+          "event": "sandbox_result",
+          "iteration": 2,
+          "exit_code": 0,
+          "passed": 11,
+          "failed": 0,
+          "all_passed": true,
+          "duration_ms": 426
+        }
+      ]
+    },
+    {
+      "instance_id": "django__django-15202",
+      "repo": "django/django",
+      "status": "LLM_API_ERROR",
+      "passed": false,
+      "iterations": 2,
+      "latency_ms": 48587,
+      "prompt_tokens": 1373,
+      "completion_tokens": 528,
+      "attribution": "LLMApiError",
+      "error_message": "LLMGatewayError: Upstream stream interrupted after partial output on model=deepseek-chat: LLM stream stalled without content",
+      "executed_tests": [],
+      "baseline_exit_code": 1,
+      "regression_executed": false,
+      "agent_stop_reason": "",
+      "patch_diff": "",
+      "test_log_excerpt": "",
+      "patch_events": [
+        {
+          "event": "context_gathered",
+          "chunks_found": 5,
+          "git_items": 0
+        },
+        {
+          "event": "patch_rejected",
+          "iteration": 1,
+          "reason": "PatchApplyError: django/core/validators.py: SEARCH matched 0 locations. Use numbered source if available."
+        },
+        {
+          "event": "source_read",
+          "trigger": "miss",
+          "file": "django/core/validators.py",
+          "start": 105,
+          "end": 194
+        }
+      ]
+    }
+  ]
+}
